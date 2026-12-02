@@ -163,7 +163,7 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 
 ## More examples and documentation
 
-- [Single-command and multi-command examples](examples/README.md)
+- [Single-command and multi-command examples](packages/vite-plugin-package-bin/tests/fixtures/README.md)
 - [Getting started](docs/01-getting-started/page.mdx)
 - [Building package bins](docs/02-guides/01-building-package-bins/page.mdx)
 - [API reference](docs/03-reference/01-package-bin-build/page.mdx)
