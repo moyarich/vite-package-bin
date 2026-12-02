@@ -168,6 +168,26 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 - [Building package bins](docs/02-guides/01-building-package-bins/page.mdx)
 - [API reference](docs/03-reference/01-package-bin-build/page.mdx)
 
+## Development
+
+From the repository root:
+
+```sh
+npm ci
+npm run build
+npm run typecheck
+npm test
+```
+
+The MoyaForge documentation playground is generated from `docs/`:
+
+```sh
+npm run setup:playground
+npm run dev:playground
+```
+
+Run `npm run build:playground` to build the documentation site.
+
 ## License
 
 [MIT](LICENSE)

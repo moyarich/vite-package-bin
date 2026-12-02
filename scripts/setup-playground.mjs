@@ -17,18 +17,21 @@ function npm(args, cwd = root) {
 }
 
 if (!existsSync(resolve(app, "package.json"))) {
-  npm([
-    "exec",
-    "--yes",
-    "--package=@moyarich/moyaforge-cli@0.2.0",
-    "--",
-    "moyaforge",
-    "init",
-    "--template",
-    "playground",
-    "--no-search",
-    "--docs-dir",
-    "../../docs",
-  ], app);
+  npm(
+    [
+      "exec",
+      "--yes",
+      "--package=@moyarich/moyaforge-cli@0.2.0",
+      "--",
+      "moyaforge",
+      "init",
+      "--template",
+      "playground",
+      "--no-search",
+      "--docs-dir",
+      "../../docs",
+    ],
+    app,
+  );
 }
 npm(["install"], app);
