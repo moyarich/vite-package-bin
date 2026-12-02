@@ -16,7 +16,7 @@ on:
         type: string
         default: ""
       build-command:
-        description: Build command override (for example npm run build:cli); 
+        description: Build command override (for example npm run build:cli);
           empty uses the selected workspace build
         type: string
         default: ""
@@ -52,7 +52,6 @@ on:
           - registry:npm:latest
 
 permissions: {}
-
 
 jobs:
   check-dist:
