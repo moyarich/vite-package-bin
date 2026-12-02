@@ -6,7 +6,7 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./dist/index.mjs"
+      "import": "./dist/index.mjs"
     }
   },
   "files": [
@@ -36,6 +36,18 @@
     "access": "public"
   },
   "license": "MIT",
+  "author": "Moya Richards",
+  "keywords": [
+    "vite",
+    "plugin",
+    "cli",
+    "package-bin",
+    "nodejs"
+  ],
+  "homepage": "https://github.com/moyarich/vite-package-bin#readme",
+  "bugs": {
+    "url": "https://github.com/moyarich/vite-package-bin/issues"
+  },
   "devDependencies": {
     "@types/node": "^24.13.6",
     "typescript": "^6.0.3",

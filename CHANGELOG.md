@@ -4,9 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Changed
+
+- Declare the ESM-only runtime export explicitly and complete package metadata for the standalone repository.
+
 ### Documentation
 
-- Standardize package naming as `@moyarich/vite-package-bin` across metadata, README, and guides.
+- Retain the published package name `@moyarich/vite-plugin-package-bin` across metadata, README, and guides.
 - Add runnable-style multi-command and single-command consumer examples.
 - Document exact `package.json#bin` destinations, explicit `sources`, shell handling, and output validation.
 - Explain the standalone-bundle limitation: CLI builds do not share chunks.
