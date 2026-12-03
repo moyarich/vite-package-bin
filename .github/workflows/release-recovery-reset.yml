@@ -17,7 +17,7 @@ on:
         default: all
         options:
           - all
-          - packages/vite-plugin-package-bin
+          - packages/vite-package-bin
       target-branch:
         description: Release target branch
         required: true

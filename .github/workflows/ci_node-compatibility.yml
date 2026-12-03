@@ -25,4 +25,4 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
-      - run: npm pack --workspace @moyarich/vite-plugin-package-bin --dry-run
+      - run: npm pack --workspace @moyarich/vite-package-bin --dry-run
