@@ -1,58 +1,23 @@
 {
-  "name": "@moyarich/vite-plugin-package-bin",
-  "version": "0.1.0",
-  "description": "Vite plugin for building package.json bin entries as standalone Node.js executables.",
+  "name": "vite-package-bin-workspace",
+  "version": "0.0.0",
+  "private": true,
   "type": "module",
-  "exports": {
-    ".": {
-      "types": "./src/index.ts",
-      "import": "./dist/index.mjs"
-    }
-  },
-  "files": [
-    "dist",
-    "src",
-    "docs",
-    "README.md",
-    "CHANGELOG.md"
+  "workspaces": [
+    "packages/*",
+    "apps/*"
   ],
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
-    "build": "vite build --config vite.config.ts",
+    "build": "npm run build --workspace @moyarich/vite-plugin-package-bin",
+    "test": "npm run test --workspace @moyarich/vite-plugin-package-bin",
+    "typecheck": "npm run typecheck --workspace @moyarich/vite-plugin-package-bin",
     "prepare": "npm run build",
-    "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "setup:playground": "node scripts/setup-playground.mjs",
+    "build:playground": "node scripts/setup-playground.mjs && npm --prefix apps/playground run build",
+    "dev:playground": "node scripts/setup-playground.mjs && npm --prefix apps/playground run dev"
   },
-  "peerDependencies": {
-    "vite": ">=8.3.1"
+  "engines": {
+    "node": ">=22.12.0"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/moyarich/vite-package-bin.git"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "public"
-  },
-  "license": "MIT",
-  "author": "Moya Richards",
-  "keywords": [
-    "vite",
-    "plugin",
-    "cli",
-    "package-bin",
-    "nodejs"
-  ],
-  "homepage": "https://github.com/moyarich/vite-package-bin#readme",
-  "bugs": {
-    "url": "https://github.com/moyarich/vite-package-bin/issues"
-  },
-  "devDependencies": {
-    "@types/node": "^24.13.6",
-    "typescript": "^6.0.3",
-    "vite": "^8.3.1",
-    "vitest": "^5.0.5"
-  }
+  "license": "MIT"
 }
