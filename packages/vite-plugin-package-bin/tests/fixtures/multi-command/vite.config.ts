@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-package-bin";
+import { packageBinBuild } from "../../../src/index.ts";
 
 export default defineConfig({
   plugins: [

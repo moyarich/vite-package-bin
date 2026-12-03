@@ -39,7 +39,7 @@ on:
       include-root-package:
         description: Include buildable root package in discovery
         type: boolean
-        default: true
+        default: false
       workspace-tools-source:
         description: Workspace Tools CLI source for discovery
         type: choice
