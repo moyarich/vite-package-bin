@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Initial release of `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js CLI executables.
+Initial release of `@moyarich/vite-package-bin`, a Vite plugin for building installable Node.js CLI executables.
 
 ### Added
 

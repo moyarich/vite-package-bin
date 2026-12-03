@@ -24,7 +24,7 @@ on:
         default: all
         options:
           - all
-          - packages/vite-plugin-package-bin
+          - packages/vite-package-bin
       registry:
         description: Registry alias (npm, github, all, or a configured registry)
         required: true

@@ -28,7 +28,7 @@ on:
         default: all
         options:
           - all
-          - packages/vite-plugin-package-bin
+          - packages/vite-package-bin
       version-mode:
         description: Resolve each package version
         type: choice

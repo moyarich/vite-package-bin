@@ -27,7 +27,7 @@ Set `NODE_AUTH_TOKEN` to a GitHub token with package read access in your environ
 Once the package is published, install it as a development dependency:
 
 ```sh
-npm install -D @moyarich/vite-plugin-package-bin vite typescript
+npm install -D @moyarich/vite-package-bin vite typescript
 ```
 
 ## Quick start
@@ -66,7 +66,7 @@ Create `vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-plugin-package-bin";
+import { packageBinBuild } from "@moyarich/vite-package-bin";
 
 export default defineConfig({
   plugins: [
@@ -163,7 +163,7 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 
 ## More examples and documentation
 
-- [Single-command and multi-command examples](packages/vite-plugin-package-bin/tests/fixtures/README.md)
+- [Single-command and multi-command examples](packages/vite-package-bin/tests/fixtures/README.md)
 - [Getting started](docs/01-getting-started/page.mdx)
 - [Building package bins](docs/02-guides/01-building-package-bins/page.mdx)
 - [API reference](docs/03-reference/01-package-bin-build/page.mdx)
