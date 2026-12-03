@@ -7,17 +7,24 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: all, package directory, or package name
-        type: string
+        description: Select a publishable workspace package
+        type: choice
         required: true
         default: all
+        options:
+          - all
+          - packages/vite-plugin-package-bin
       dist-path:
-        description: "Distribution path template. Supports {packageDir}, {package}, {packageName}, {workspace}; blank uses repository configuration or {packageDir}/dist."
+        description:
+          "Distribution path template. Supports {packageDir}, {package},
+          {packageName}, {workspace}; blank uses repository configuration or
+          {packageDir}/dist."
         type: string
         default: ""
       build-command:
-        description: Build command override (for example npm run build:cli);
-          empty uses the selected workspace build
+        description:
+          Build command override (for example npm run build:cli); empty uses
+          the selected workspace build
         type: string
         default: ""
       install-command:
