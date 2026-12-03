@@ -19,6 +19,6 @@ Initial release of `@moyarich/vite-plugin-package-bin`, a Vite plugin for buildi
 
 ### Requirements and limitations
 
-- Node.js 24 or newer and Vite 8.3.1 or newer.
+- Node.js 22.12.0 or newer and Vite 8.3.1 or newer; generated bundles default to `node24` and can target `node22`.
 - Each Node executable is bundled independently; commands do not share generated chunks.
 - Shell scripts require their own shebang and a compatible shell on the target machine.

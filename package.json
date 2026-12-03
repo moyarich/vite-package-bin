@@ -17,7 +17,7 @@
     "dev:playground": "node scripts/setup-playground.mjs && npm --prefix apps/playground run dev"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22.12.0"
   },
   "license": "MIT"
 }

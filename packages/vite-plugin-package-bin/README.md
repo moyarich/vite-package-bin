@@ -13,7 +13,7 @@ Build installable Node.js command-line tools with Vite. Declare your commands in
 
 ## Installation
 
-Requires Node.js 24 or newer and Vite 8.3.1 or newer.
+Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. The default bundle target remains `node24`; specify `target: "node22"` for Node.js 22 consumers and ensure runtime APIs and dependencies are compatible.
 
 The package is configured for GitHub Packages. Add the following to your project's `.npmrc`:
 

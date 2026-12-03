@@ -13,7 +13,7 @@ Build installable Node.js command-line tools with Vite. Declare your commands in
 
 ## Installation
 
-Requires Node.js 24 or newer and Vite 8.3.1 or newer.
+Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. The documentation playground requires Node.js 24.11.0 or newer.
 
 The package is configured for GitHub Packages. Add the following to your project's `.npmrc`:
 
@@ -167,6 +167,8 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 - [Getting started](docs/01-getting-started/page.mdx)
 - [Building package bins](docs/02-guides/01-building-package-bins/page.mdx)
 - [API reference](docs/03-reference/01-package-bin-build/page.mdx)
+
+The default bundle target remains `node24`. Set `target: "node22"` for Node.js 22 consumers; source APIs and bundled dependencies must also support that runtime.
 
 ## Development
 

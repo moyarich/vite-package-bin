@@ -2,6 +2,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 24 || (major === 24 && minor < 11)) {
+  throw new Error("The MoyaForge playground requires Node.js 24.11.0 or newer.");
+}
+
 const root = resolve(import.meta.dirname, "..");
 const app = resolve(root, "apps/playground");
 mkdirSync(app, { recursive: true });
