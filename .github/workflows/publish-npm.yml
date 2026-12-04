@@ -1,9 +1,9 @@
 name: "Publish / npm"
 
 run-name: >-
-  Publish · ${{ inputs.package }} · ${{ inputs.registry }} · ${{
-  inputs.version-mode }}${{ inputs.version-mode == 'exact' && format(':{0}',
-  inputs.exact-version) || '' }} · dry-run=${{ inputs.dry-run }}
+  Publish · ${{ inputs.package }} · ${{ inputs.registry }} · ${{ inputs.version-mode
+  }}${{ inputs.version-mode == 'exact' && format(':{0}', inputs.exact-version) ||
+  '' }} · dry-run=${{ inputs.dry-run }}
 
 on:
   workflow_dispatch:
@@ -13,10 +13,15 @@ on:
         type: boolean
         default: true
       workspace-tools-source:
-        description: "Optional override: registry:npm:<version>, checkout:current, or checkout:upstream;branch:<ref>. Blank uses the workflow revision."
-        type: string
-        required: false
-        default: ""
+        description: Workspace Tools CLI source for package discovery
+        type: choice
+        required: true
+        default: auto
+        options:
+          - auto
+          - checkout:current
+          - checkout:upstream;branch:main
+          - registry:npm:latest
       package:
         description: Select a publishable workspace package
         required: true
@@ -24,11 +29,11 @@ on:
         default: all
         options:
           - all
-          - packages/vite-package-bin
+          - "packages/example"
       registry:
         description: Registry alias (npm, github, all, or a configured registry)
         required: true
-        default: github
+        default: npm
         type: string
       registries-file:
         description: Optional caller repository registry YAML location
@@ -67,7 +72,8 @@ on:
         default: true
         type: boolean
       tag:
-        description: npm distribution tag (leave empty to use the resolved default)
+        description: npm distribution tag (leave empty to use the resolved
+          default)
         required: false
         default: ""
         type: string
