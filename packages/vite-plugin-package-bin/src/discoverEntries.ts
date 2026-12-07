@@ -1,5 +1,6 @@
-import { globSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { discoverCandidates, normalizePackageBins } from "./discovery.ts";
 
 export interface EntryOptions {
   pattern: string;
@@ -15,31 +16,8 @@ type EntryRule = string | EntryOptions;
 function readBinNames(root: string): string[] {
   const pkg = JSON.parse(
     readFileSync(resolve(root, "package.json"), "utf8"),
-  ) as { name?: string; bin?: string | Record<string, string> };
-  if (typeof pkg.bin === "string") {
-    const name = pkg.name?.split("/").at(-1);
-    if (!name)
-      throw new Error("package.json#name is required for a string bin");
-    return [name];
-  }
-  return Object.keys(pkg.bin ?? {}).sort();
-}
-
-function nameMatcher(template: string): RegExp {
-  // Accept the existing packageBin spelling as well as Vite-style [name].
-  const parts = template.split(/\[name\]|\{name\}/);
-  if (parts.length < 2)
-    throw new Error('Source name template must include "[name]"');
-  const literal = (value: string) =>
-    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(
-    "^" +
-      parts.map(literal).reduce((pattern, part, index) =>
-        index === 0 ? part : pattern + (index === 1 ? "(.+)" : "(?:\\1)") + part,
-      "") +
-      "$",
-    "u",
-  );
+  ) as Parameters<typeof normalizePackageBins>[0];
+  return Object.keys(normalizePackageBins(pkg));
 }
 
 /**
@@ -60,7 +38,6 @@ export function discoverEntries(
 
   for (const rule of rules) {
     const root = resolve(rule.root ?? ".");
-    const matcher = nameMatcher(rule.name ?? "[name]");
     let bins: Set<string> | undefined;
     if (rule.manifest === "bin") {
       bins = required.get(root);
@@ -71,12 +48,8 @@ export function discoverEntries(
       }
     }
 
-    for (const file of globSync(rule.pattern, { cwd: root }).sort()) {
-      const source = resolve(root, file);
-      if (!statSync(source).isFile()) continue;
-      const stem = basename(file, extname(file));
-      const name = matcher.exec(stem)?.[1];
-      if (!name || (bins && !bins.has(name))) continue;
+    for (const [name, source] of discoverCandidates(rule, root)) {
+      if (bins && !bins.has(name)) continue;
       const previous = entries.get(name);
       if (previous && previous !== source)
         throw new Error(

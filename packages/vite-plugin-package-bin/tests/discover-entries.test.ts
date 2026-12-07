@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { discoverEntries } from "../src/index.ts";
+import { discoverEntries, discoverCliEntries } from "../src/index.ts";
 
 function fixture(run: (root: string) => void): void {
   const root = mkdtempSync(join(tmpdir(), "discover-entries-"));
@@ -96,4 +96,28 @@ test("supports scoped string bins and detects collisions", () => {
       /Source name template/,
     );
   });
+});
+
+test("standalone and package bin discovery resolve the same sources", async () => {
+  const root = mkdtempSync(join(tmpdir(), "discover-parity-"));
+  try {
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(root, "src/release-cli.ts"), "export {};");
+    writeFileSync(join(root, "src/publish.ts"), "export {};");
+    writeFileSync(join(root, "src/helper-cli.ts"), "export {};");
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ bin: { release: "bin/release.mjs", publish: "bin/publish.mjs" } }),
+    );
+    const rules = [
+      { pattern: "src/*-cli.ts", name: "[name]-cli" },
+      { pattern: "src/publish.ts" },
+    ];
+    assert.deepEqual(
+      await discoverCliEntries(rules, root),
+      discoverEntries(rules, { root, manifest: "bin" }),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

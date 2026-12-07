@@ -91,7 +91,7 @@ test("matches prefix, suffix and repeated name templates literally", async () =>
         discoverCliEntries({ pattern: "src/**/*.ts", name: "fixed" }, root, {
           release: "./bin/release.mjs",
         }),
-      /source name template must include/,
+      /Source name template must include/i,
     );
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -162,6 +162,31 @@ test("explicit sources override both named and default discovery rules", async (
     assert.deepEqual(entries, {
       release: join(root, "src/main.ts"),
       publish: join(root, "src/publish.ts"),
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("shares Vite-style naming with standalone discovery and checks destinations", async () => {
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
+  try {
+    await mkdir(join(root, "src/release-cli.ts"), { recursive: true });
+    await mkdir(join(root, "scripts"), { recursive: true });
+    await writeFile(join(root, "scripts/release-cli.ts"), "export {};");
+    await writeFile(join(root, "scripts/release-cli.sh"), "#!/bin/sh\n");
+    const bins = { release: "dist/release.mjs" };
+    const entries = await discoverCliEntries(
+      [
+        { pattern: "src/**/*.ts", name: "[name]-cli", bin: "dist/[name].mjs" },
+        { pattern: "scripts/**/*.ts", name: "[name]-cli", bin: "dist/[name].mjs" },
+        { pattern: "scripts/**/*.sh", name: "[name]-cli", bin: "dist/[name].sh" },
+      ],
+      root,
+      bins,
+    );
+    assert.deepEqual(entries, {
+      release: join(root, "scripts/release-cli.ts"),
     });
   } finally {
     await rm(root, { recursive: true, force: true });

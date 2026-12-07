@@ -1,7 +1,6 @@
 import {
   chmod,
   copyFile,
-  glob,
   mkdir,
   readFile,
   rm,
@@ -19,11 +18,16 @@ import {
 
 import type { InlineConfig, Plugin, ResolvedConfig } from "vite";
 import { build } from "vite";
+import {
+  discoverCandidates,
+  normalizePackageBins,
+  type PackageBins,
+} from "./discovery.ts";
 
 export interface PackageBinEntry {
   pattern: string;
   bin?: string;
-  /** Source basename template, without extension (default: {name}). */
+  /** Source basename template, without extension (default: [name]). */
   name?: string;
 }
 
@@ -46,8 +50,6 @@ export interface StandaloneCliBuild {
   config: InlineConfig;
 }
 
-type PackageBins = Record<string, string>;
-
 const managedBinExtensions = new Set([".js", ".mjs", ".cjs", ".sh"]);
 
 const defaultEntries: PackageBinEntry[] = [
@@ -58,21 +60,9 @@ const defaultEntries: PackageBinEntry[] = [
 export async function readManagedPackageBins(
   root: string,
 ): Promise<PackageBins> {
-  const pkg = JSON.parse(
-    await readFile(resolve(root, "package.json"), "utf8"),
-  ) as {
-    name?: string;
-    bin?: string | PackageBins;
-  };
-  if (!pkg.bin) return {};
-  if (typeof pkg.bin === "string") {
-    const name = pkg.name?.split("/").at(-1);
-    if (!name)
-      throw new Error("package.json#name is required for a string bin");
-    return { [name]: pkg.bin };
-  }
-  return Object.fromEntries(
-    Object.entries(pkg.bin).sort(([a], [b]) => a.localeCompare(b)),
+  return normalizePackageBins(
+    JSON.parse(await readFile(resolve(root, "package.json"), "utf8")) as
+      Parameters<typeof normalizePackageBins>[0],
   );
 }
 
@@ -89,7 +79,7 @@ export async function discoverCliEntries(
   const managedBins = bins ?? (await readManagedPackageBins(root));
   const candidates = new Map<string, string[]>();
   for (const [name, source] of Object.entries(sources)) {
-    if (!(name in managedBins)) {
+    if (!Object.hasOwn(managedBins, name)) {
       throw new Error(
         `Source mapping "${name}" is not declared in package.json#bin`,
       );
@@ -103,34 +93,18 @@ export async function discoverCliEntries(
     candidates.set(name, [sourcePath]);
   }
   for (const entryRule of entryRules) {
-    const template = entryRule.name ?? "{name}";
-    if (!template.includes("{name}")) {
-      throw new Error('Package bin source name template must include "{name}"');
-    }
-    const namesByStem = new Map<string, string[]>();
-    for (const [name, destination] of Object.entries(managedBins)) {
-      const expectedBin = entryRule.bin.replaceAll("{name}", () => name);
-      if (
-        !name ||
-        Object.hasOwn(sources, name) ||
-        resolve(root, destination) !== resolve(root, expectedBin)
-      )
+    for (const [name, source] of discoverCandidates(entryRule, root)) {
+      if (!Object.hasOwn(managedBins, name) || Object.hasOwn(sources, name))
         continue;
-      const stem = template.replaceAll("{name}", () => name);
-      const names = namesByStem.get(stem) ?? [];
-      names.push(name);
-      namesByStem.set(stem, names);
-    }
-    for await (const entry of glob(entryRule.pattern, { cwd: root })) {
-      const stem = basename(entry).replace(/\.[^.]+$/, "");
-      for (const name of namesByStem.get(stem) ?? []) {
-        const matches = candidates.get(name) ?? [];
-        matches.push(resolve(root, entry));
-        candidates.set(name, matches);
-      }
+      const expectedBin = entryRule.bin.replace(/\[name\]|\{name\}/g, () => name);
+      if (resolve(root, managedBins[name]) !== resolve(root, expectedBin))
+        continue;
+      const matches = candidates.get(name) ?? [];
+      matches.push(source);
+      candidates.set(name, matches);
     }
   }
-  const entries: Record<string, string> = {};
+  const entries = new Map<string, string>();
   for (const name of Object.keys(managedBins)) {
     const matches = [...new Set(candidates.get(name) ?? [])];
     if (matches.length === 0)
@@ -147,9 +121,9 @@ export async function discoverCliEntries(
         ].join("\n"),
       );
     }
-    entries[name] = matches[0];
+    entries.set(name, matches[0]);
   }
-  return entries;
+  return Object.fromEntries(entries);
 }
 
 function withinRoot(root: string, path: string): boolean {
