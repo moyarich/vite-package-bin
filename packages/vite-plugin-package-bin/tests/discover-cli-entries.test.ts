@@ -43,14 +43,14 @@ test("ignores source files that are not managed package bins", async () => {
   }
 });
 
-test("discovers CLI sources using a removal rule and normalized bin paths", async () => {
+test("discovers CLI sources using a name template and normalized bin paths", async () => {
   const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     await mkdir(join(root, "src"), { recursive: true });
     await writeFile(join(root, "src/release-cli.ts"), "export {};");
     await writeFile(join(root, "src/release.ts"), "export {};");
     const entries = await discoverCliEntries(
-      { pattern: "src/**/*-cli.ts", remove: /-cli$/ },
+      { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
       root,
       { release: "dist/bin/release.mjs" },
       "./dist/bin/{name}.mjs",
@@ -61,25 +61,38 @@ test("discovers CLI sources using a removal rule and normalized bin paths", asyn
   }
 });
 
-test("removes literal text anywhere in the source basename", async () => {
+test("matches prefix, suffix and repeated name templates literally", async () => {
   const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     await mkdir(join(root, "src"), { recursive: true });
-    await writeFile(join(root, "src/cli-release-cli.ts"), "export {};");
+    await writeFile(join(root, "src/cli-release-command.ts"), "export {};");
+    await writeFile(join(root, "src/doctor.command.ts"), "export {};");
+    await writeFile(join(root, "src/a$&-a$&.ts"), "export {};");
     const entries = await discoverCliEntries(
-      { pattern: "src/**/*.ts", remove: /(^cli-|-cli$)/g },
+      [
+        { pattern: "src/**/*.ts", name: "cli-{name}-command" },
+        { pattern: "src/**/*.ts", name: "{name}.command" },
+        { pattern: "src/**/*.ts", name: "{name}-{name}" },
+      ],
       root,
-      { release: "./bin/release.mjs" },
+      {
+        release: "./bin/release.mjs",
+        doctor: "./bin/doctor.mjs",
+        "a$&": "./bin/a$&.mjs",
+      },
     );
-    assert.deepEqual(entries, { release: join(root, "src/cli-release-cli.ts") });
-    const literal = await discoverCliEntries(
-      { pattern: "src/**/*.ts", remove: "cli" },
-      root,
-      { "-release-": "./bin/-release-.mjs" },
-    );
-    assert.deepEqual(literal, {
-      "-release-": join(root, "src/cli-release-cli.ts"),
+    assert.deepEqual(entries, {
+      release: join(root, "src/cli-release-command.ts"),
+      doctor: join(root, "src/doctor.command.ts"),
+      "a$&": join(root, "src/a$&-a$&.ts"),
     });
+    await assert.rejects(
+      () =>
+        discoverCliEntries({ pattern: "src/**/*.ts", name: "fixed" }, root, {
+          release: "./bin/release.mjs",
+        }),
+      /source name template must include/,
+    );
   } finally {
     await rm(root, { recursive: true, force: true });
   }

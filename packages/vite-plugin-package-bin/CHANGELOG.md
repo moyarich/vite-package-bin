@@ -4,6 +4,10 @@ All notable changes to `@moyarich/vite-plugin-package-bin` are documented in thi
 
 ## [0.1.0]
 
+### Source discovery
+
+- Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
+
 ### API naming
 
 - Rename the plugin factory to `packageBin()` and its options type to `PackageBinOptions`.

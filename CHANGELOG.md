@@ -6,6 +6,8 @@
 
 ### Added
 
+- Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
+
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.
 - Discover TypeScript entry points automatically or specify exact command-to-source mappings with `sources`.
 - Generate ESM and CommonJS executables at manifest-defined paths, including nested output directories.

@@ -23,8 +23,8 @@ import { build } from "vite";
 export interface PackageBinEntry {
   pattern: string;
   bin?: string;
-  /** Text or regular expression to remove from the source basename. */
-  remove?: string | RegExp;
+  /** Source basename template, without extension (default: {name}). */
+  name?: string;
 }
 
 export interface PackageBinOptions {
@@ -103,25 +103,31 @@ export async function discoverCliEntries(
     candidates.set(name, [sourcePath]);
   }
   for (const entryRule of entryRules) {
-    for await (const entry of glob(entryRule.pattern, { cwd: root })) {
-      const stem = basename(entry).replace(/\.[^.]+$/, "");
-      const name =
-        entryRule.remove === undefined
-          ? stem
-          : typeof entryRule.remove === "string"
-            ? stem.replaceAll(entryRule.remove, "")
-            : stem.replace(entryRule.remove, "");
-      const expectedBin = entryRule.bin.replaceAll("{name}", name);
+    const template = entryRule.name ?? "{name}";
+    if (!template.includes("{name}")) {
+      throw new Error('Package bin source name template must include "{name}"');
+    }
+    const namesByStem = new Map<string, string[]>();
+    for (const [name, destination] of Object.entries(managedBins)) {
+      const expectedBin = entryRule.bin.replaceAll("{name}", () => name);
       if (
         !name ||
-        name in sources ||
-        !Object.hasOwn(managedBins, name) ||
-        resolve(root, managedBins[name]) !== resolve(root, expectedBin)
+        Object.hasOwn(sources, name) ||
+        resolve(root, destination) !== resolve(root, expectedBin)
       )
         continue;
-      const matches = candidates.get(name) ?? [];
-      matches.push(resolve(root, entry));
-      candidates.set(name, matches);
+      const stem = template.replaceAll("{name}", () => name);
+      const names = namesByStem.get(stem) ?? [];
+      names.push(name);
+      namesByStem.set(stem, names);
+    }
+    for await (const entry of glob(entryRule.pattern, { cwd: root })) {
+      const stem = basename(entry).replace(/\.[^.]+$/, "");
+      for (const name of namesByStem.get(stem) ?? []) {
+        const matches = candidates.get(name) ?? [];
+        matches.push(resolve(root, entry));
+        candidates.set(name, matches);
+      }
     }
   }
   const entries: Record<string, string> = {};
