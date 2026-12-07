@@ -135,7 +135,7 @@ packageBin({
 });
 ```
 
-The default Node discovery pattern expects `./<outDir>/[name].mjs`. Use explicit mappings for custom output names, extensions or paths. Ambiguous matches fail the build rather than silently selecting a source.
+Discovery uses manifest destinations by default. Specify a bin template to restrict matching or use explicit source mappings for exceptions. Ambiguous matches fail the build.
 
 For entry files named `<command>-cli.ts`, configure a source name template instead of listing each source:
 
@@ -185,14 +185,46 @@ The `[name]` placeholder follows Vite naming conventions. Duplicate names from
 different files are rejected. Discovery alone does not configure executable
 permissions, shebangs, independent bundles, or manifest output destinations.
 
+
+## Multiple build configurations
+
+Pass one options object or an array. Each configuration can have its own source
+rules, output directory and build options.
+
+```ts
+packageBin([
+  {
+    outDir: "dist/bin",
+    emptyOutDir: true,
+    entries: { pattern: "src/cli/**/*.ts", name: "[name]-cli" },
+  },
+  {
+    outDir: "scripts/bin",
+    emptyOutDir: true,
+    entries: { pattern: "src/scripts/**/*.sh" },
+  },
+]);
+```
+
+The manifest determines executable destinations. Destination templates are
+optional filters in plugin configuration. With multiple configurations,
+an explicit `outDir` scopes each configuration to manifest destinations under
+that directory. Every command must be assigned exactly once; explicit source
+mappings take precedence over automatic discovery. All assignments are checked
+before cleanup. Overlapping cleanup directories are cleaned once; cleanup that
+would remove an input or overlap a non-cleaning configuration is rejected.
+
+`packageBin()` and `packageBin({})` use manifest-driven default discovery.
+Cleanup defaults to false and requires an explicit `outDir` when enabled.
+
 ## Configuration
 
 | Option        | Default                        | Purpose                                                                                      |
 | ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | `sources`     | —                              | Map command names to exact source paths.                                                     |
 | `entries`     | TypeScript and shell discovery | Configure source globs and destination templates.                                            |
-| `emptyOutDir` | Required                       | Choose whether to clean the output directory before building.                                |
-| `outDir`      | `bin`                          | Set the default output directory and cleanup target.                                         |
+| `emptyOutDir` | `false`                       | Choose whether to clean the output directory before building.                                |
+| `outDir`      | —                          | Scope multiple configurations and set the cleanup target.                                         |
 | `target`      | `node24`                       | Set the Node.js build target.                                                                |
 | `external`    | `[]`                           | Leave additional dependencies outside the bundle.                                            |
 | `sourcemap`   | `false`                        | Generate source maps.                                                                        |

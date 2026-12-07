@@ -10,6 +10,8 @@
 
 ### Added
 
+- Accept single or multiple package bin configurations with manifest-driven destinations, per-configuration build options and coordinated cleanup.
+
 - Export `discoverEntries()` for native Vite entry discovery with optional package bin filtering and mixed naming conventions.
 
 - Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
