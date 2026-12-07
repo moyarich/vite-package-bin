@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `@moyarich/vite-package-bin` are documented in this file.
+All notable changes to `@moyarich/vite-plugin-package-bin` are documented in this file.
 
 ## [0.1.0]
 
