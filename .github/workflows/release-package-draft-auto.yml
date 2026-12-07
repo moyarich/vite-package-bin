@@ -37,7 +37,7 @@ on:
         default: all
         options:
           - all
-          - packages/vite-package-bin
+          - packages/vite-plugin-package-bin
       version-mode:
         description: Version mode (auto uses shared release planning for npm packages)
         required: true
