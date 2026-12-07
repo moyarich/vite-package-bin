@@ -6,10 +6,10 @@ import { test } from "vitest";
 import {
   standaloneCliBuilds,
   validatePackageBins,
-} from "../src/packageBinBuild.ts";
+} from "../src/packageBin.ts";
 
 test("adds a Node shebang only when the source is missing one", async () => {
-  const root = await mkdtemp(join(tmpdir(), "package-bin-build-"));
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     const withShebang = join(root, "with-shebang.ts");
     const withoutShebang = join(root, "without-shebang.ts");

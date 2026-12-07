@@ -30,11 +30,11 @@ Create `vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-plugin-package-bin";
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 
 export default defineConfig({
   plugins: [
-    packageBinBuild({
+    packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
       sources: { "hello-cli": "src/commands/main.ts" },

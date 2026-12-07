@@ -4,6 +4,10 @@
 
 Initial release of `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js CLI executables.
 
+### Changed
+
+- Rename the plugin factory to `packageBin()` and its options type to `PackageBinOptions`.
+
 ### Added
 
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.

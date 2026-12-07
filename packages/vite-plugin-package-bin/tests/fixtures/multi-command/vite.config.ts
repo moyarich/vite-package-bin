@@ -1,9 +1,9 @@
 import { defineConfig } from "vite";
-import { packageBinBuild } from "../../../src/index.ts";
+import { packageBin } from "../../../src/index.ts";
 
 export default defineConfig({
   plugins: [
-    packageBinBuild({
+    packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
       sources: {

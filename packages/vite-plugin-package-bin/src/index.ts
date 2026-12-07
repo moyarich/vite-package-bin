@@ -1,1 +1,1 @@
-export * from "./packageBinBuild.ts";
+export * from "./packageBin.ts";

@@ -13,11 +13,11 @@ Every `package.json#bin` command maps to exactly one source. Use explicit `sourc
 
 ```ts
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-plugin-package-bin";
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 
 export default defineConfig({
   plugins: [
-    packageBinBuild({
+    packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
       sources: {
@@ -37,7 +37,7 @@ export default defineConfig({
 Without `sources`, command names are matched against source basenames through configured `entries`. Narrow glob patterns when helper files or duplicate basenames could otherwise be included.
 
 ```ts
-packageBinBuild({
+packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
   entries: [{ pattern: "src/commands/**/*.ts" }],

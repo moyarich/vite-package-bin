@@ -28,7 +28,7 @@ vi.mock("vite", async (importOriginal) => ({
 }));
 
 import type { ResolvedConfig } from "vite";
-import { packageBinBuild } from "../src/packageBinBuild.ts";
+import { packageBin } from "../src/packageBin.ts";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 test("builds Node package bins and copies shell package bins", async () => {
-  const plugin = packageBinBuild({
+  const plugin = packageBin({
     emptyOutDir: true,
     outDir: "dist/bin",
     validate: false,
@@ -108,7 +108,7 @@ test("builds Node package bins and copies shell package bins", async () => {
 });
 
 test("does not write an empty coordinator build to Vite's default dist", async () => {
-  const plugin = packageBinBuild({
+  const plugin = packageBin({
     emptyOutDir: true,
     outDir: "dist/bin",
     validate: false,

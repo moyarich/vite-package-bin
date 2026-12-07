@@ -3,10 +3,10 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { discoverCliEntries } from "../src/packageBinBuild.ts";
+import { discoverCliEntries } from "../src/packageBin.ts";
 
 test("reports source collisions with troubleshooting guidance", async () => {
-  const root = await mkdtemp(join(tmpdir(), "package-bin-build-"));
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     await mkdir(join(root, "src/cli"), { recursive: true });
     await writeFile(join(root, "src/release.ts"), "export {};");
