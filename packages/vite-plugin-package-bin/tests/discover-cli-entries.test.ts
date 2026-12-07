@@ -97,3 +97,73 @@ test("matches prefix, suffix and repeated name templates literally", async () =>
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("combines named and default discovery rules with shell bins", async () => {
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
+  try {
+    await mkdir(join(root, "src"), { recursive: true });
+    await mkdir(join(root, "scripts"), { recursive: true });
+    await writeFile(join(root, "src/release-cli.ts"), "export {};");
+    await writeFile(join(root, "src/publish.ts"), "export {};");
+    await writeFile(join(root, "scripts/setup.sh"), "#!/bin/sh\n");
+    const entries = await discoverCliEntries(
+      [
+        { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+        { pattern: "src/**/*.ts" },
+        { pattern: "scripts/**/*.sh", bin: "./dist/bin/{name}.sh" },
+      ],
+      root,
+      {
+        release: "dist/bin/release.mjs",
+        publish: "dist/bin/publish.mjs",
+        setup: "dist/bin/setup.sh",
+      },
+      "./dist/bin/{name}.mjs",
+    );
+    assert.deepEqual(entries, {
+      release: join(root, "src/release-cli.ts"),
+      publish: join(root, "src/publish.ts"),
+      setup: join(root, "scripts/setup.sh"),
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("explicit sources override both named and default discovery rules", async () => {
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
+  try {
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src/release-cli.ts"), "export {};");
+    await writeFile(join(root, "src/release.ts"), "export {};");
+    await writeFile(join(root, "src/publish.ts"), "export {};");
+    await writeFile(join(root, "src/main.ts"), "export {};");
+    const rules = [
+      { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+      { pattern: "src/**/*.ts" },
+    ];
+    const bins = {
+      release: "./bin/release.mjs",
+      publish: "./bin/publish.mjs",
+    };
+
+    await assert.rejects(
+      () => discoverCliEntries(rules, root, bins),
+      /Package bin source collision for "release"/,
+    );
+
+    const entries = await discoverCliEntries(
+      rules,
+      root,
+      bins,
+      "./bin/{name}.mjs",
+      { release: "src/main.ts" },
+    );
+    assert.deepEqual(entries, {
+      release: join(root, "src/main.ts"),
+      publish: join(root, "src/publish.ts"),
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
