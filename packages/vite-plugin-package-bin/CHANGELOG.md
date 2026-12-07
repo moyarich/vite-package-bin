@@ -4,6 +4,10 @@ All notable changes to `@moyarich/vite-plugin-package-bin` are documented in thi
 
 ## [0.1.0]
 
+### API naming
+
+- Rename the plugin factory to `packageBin()` and its options type to `PackageBinOptions`.
+
 ### CLI builds
 
 - **Manifest-driven builds** — Generate standalone CLI executables from `package.json#bin`.
