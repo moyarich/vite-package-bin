@@ -71,7 +71,7 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      sources: {
+      input: {
         hello: "src/cli/hello.ts",
       },
     }),
@@ -104,13 +104,13 @@ Add each command and its destination to `package.json#bin`:
 }
 ```
 
-Then map the commands to their sources:
+Then map the commands to their input:
 
 ```ts
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  sources: {
+  input: {
     hello: "src/cli/hello.ts",
     "check-dist": "src/cli/check-dist.ts",
     setup: "src/cli/setup.sh",
@@ -122,38 +122,37 @@ Shell scripts must include their own shebang, such as `#!/usr/bin/env bash`. Eac
 
 ## Automatic discovery
 
-When command names match source basenames, omit `sources` and optionally narrow discovery:
+Omit `input` to match declared command names against TypeScript source
+basenames in `src/**/*.ts` and shell sources in `src/cli/**/*.sh`.
 
 ```ts
+packageBin();
+```
+
+For custom naming conventions, use explicit discovery:
+
+```ts
+import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
 packageBin({
-  emptyOutDir: true,
   outDir: "dist/bin",
-  entries: [
-    { pattern: "src/cli/**/*.ts" },
-    { pattern: "src/cli/**/*.sh", bin: "./dist/bin/[name].sh" },
-  ],
+  emptyOutDir: true,
+  input: {
+    ...discoverEntries([
+      { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
+      { pattern: "src/cli/**/*.sh" },
+    ]),
+    release: "src/release/main.ts",
+  },
 });
 ```
 
-Discovery uses manifest destinations by default. Specify a bin template to restrict matching or use explicit source mappings for exceptions. Ambiguous matches fail the build.
-
-For entry files named `<command>-cli.ts`, configure a source name template instead of listing each source:
-
-```ts
-packageBin({
-  emptyOutDir: true,
-  outDir: "dist/bin",
-  entries: { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
-});
-```
-
-For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`. The template describes the source basename without its extension. Use `[name]` for the manifest command, with literal text before or after it (for example, `cli-[name]` or `[name].command`). The default is `[name]`.
-
+The plugin also accepts a source path or array of source paths, deriving
+command names from their basenames. Use a named mapping for different command
+names. Every explicit input must be declared in `package.json#bin`, and all
+declared commands must have an input across the configurations.
 
 ## Standalone entry discovery
-
-Use `discoverEntries()` directly in native Vite configuration, without the
-`packageBin()` plugin:
 
 ```ts
 import { defineConfig } from "vite";
@@ -165,9 +164,9 @@ export default defineConfig({
     outDir: "dist/bin",
     target: "node24",
     rolldownOptions: {
-      input: discoverEntries("src/**/*-cli.ts", {
+      input: discoverEntries({
+        pattern: "src/**/*-cli.ts",
         name: "[name]-cli",
-        manifest: "bin",
       }),
       output: { entryFileNames: "[name].mjs" },
     },
@@ -175,54 +174,49 @@ export default defineConfig({
 });
 ```
 
-The synchronous utility returns a `Record<string, string>` of names to absolute
-source paths. Omit `manifest` for general entry discovery. Use an array of
-strings or rule objects for mixed naming conventions; the optional second
-argument supplies shared defaults (`root`, `name`, and `manifest`).
-`manifest: "bin"` filters by declared command names and requires all declared
-commands to be matched across manifest-enabled rules for the same root.
-The `[name]` placeholder follows Vite naming conventions. Duplicate names from
-different files are rejected. Discovery alone does not configure executable
-permissions, shebangs, independent bundles, or manifest output destinations.
-
+The synchronous utility accepts one rule or an array of rules and returns a
+name-to-absolute-source-path map. Each rule has `pattern`, optional `name`
+(default `"[name]"`), and optional `root` (default current working directory).
+The name template matches the source basename without its extension. Duplicate
+names from different files are rejected. The utility never reads the package
+manifest and does not enforce executable requirements.
 
 ## Multiple build configurations
-
-Pass one options object or an array. Each configuration can have its own source
-rules, output directory and build options.
 
 ```ts
 packageBin([
   {
     outDir: "dist/bin",
     emptyOutDir: true,
-    entries: { pattern: "src/cli/**/*.ts", name: "[name]-cli" },
+    input: discoverEntries({
+      pattern: "src/cli/**/*-cli.ts",
+      name: "[name]-cli",
+    }),
   },
   {
     outDir: "scripts/bin",
     emptyOutDir: true,
-    entries: { pattern: "src/scripts/**/*.sh" },
+    input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
   },
 ]);
 ```
 
-The manifest determines executable destinations. Destination templates are
-optional filters in plugin configuration. With multiple configurations,
-an explicit `outDir` scopes each configuration to manifest destinations under
-that directory. Every command must be assigned exactly once; explicit source
-mappings take precedence over automatic discovery. All assignments are checked
-before cleanup. Overlapping cleanup directories are cleaned once; cleanup that
-would remove an input or overlap a non-cleaning configuration is rejected.
+Each configuration has independent build settings. The manifest supplies all
+command names and output destinations. An explicit `outDir` scopes multiple
+configurations and defines a cleanup boundary. Every declared command must be
+assigned exactly once; undeclared explicit inputs are rejected. All assignments
+are checked before cleanup. Overlapping cleanup directories are cleaned once;
+cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
 
-`packageBin()` and `packageBin({})` use manifest-driven default discovery.
-Cleanup defaults to false and requires an explicit `outDir` when enabled.
+`packageBin()` and `packageBin({})` automatically discover declared commands
+by source basename. Cleanup defaults to false and requires an explicit `outDir`
+when enabled. The plugin never rewrites the manifest.
 
 ## Configuration
 
 | Option        | Default                        | Purpose                                                                                      |
 | ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| `sources`     | —                              | Map command names to exact source paths.                                                     |
-| `entries`     | TypeScript and shell discovery | Configure source globs and destination templates.                                            |
+| `input` | Automatic discovery | Source path, path array, or command-to-source mapping. |
 | `emptyOutDir` | `false`                       | Choose whether to clean the output directory before building.                                |
 | `outDir`      | —                          | Scope multiple configurations and set the cleanup target.                                         |
 | `target`      | `node24`                       | Set the Node.js build target.                                                                |
@@ -236,7 +230,7 @@ Cleanup defaults to false and requires an explicit `outDir` when enabled.
 - Output paths come from the manifest. Use `.mjs` for ESM or `.cjs` for CommonJS; `.js` output is ESM and should be used with `"type": "module"`.
 - Each executable has its own bundle; shared chunks are not generated between commands.
 - Imports beginning with `node:` are externalized automatically. List other runtime dependencies in `external` when they should remain installed separately.
-- With `emptyOutDir: true`, the configured output directory is removed before building. Use a dedicated generated directory, never a source directory. All bin destinations must be inside that directory.
+- With `emptyOutDir: true`, the configured output directory is removed before building. Use a dedicated generated directory, never a source directory. All destinations owned by that configuration must be inside that directory.
 - Shell scripts need a compatible shell on the target machine.
 
 ## Documentation and examples

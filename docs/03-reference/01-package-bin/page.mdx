@@ -1,39 +1,47 @@
 # API reference: `packageBin`
 
-Import `packageBin` from `@moyarich/vite-plugin-package-bin` and add it to `plugins` in `vite.config.ts`. Its configuration type is `PackageBinOptions`.
+```ts
+interface PackageBinOptions {
+  input?: string | string[] | Record<string, string>;
+  outDir?: string;
+  emptyOutDir?: boolean;
+  target?: string;
+  sourcemap?: boolean;
+  minify?: boolean;
+  external?: Array<string | RegExp>;
+  validate?: boolean;
+}
 
-| Option        | Type                                   | Default / behavior                                                         |
-| ------------- | -------------------------------------- | -------------------------------------------------------------------------- |
-| `entries`     | `PackageBinEntry \| PackageBinEntry[]` | `src/**/*.ts` and `src/cli/**/*.sh`                                        |
-| `sources`     | `Record<string, string>`               | Explicit command-name → source-path mappings; otherwise basename discovery |
-| `emptyOutDir` | `boolean`                              | `false`                                                                   |
-| `outDir`      | `string`                               | —                                                                      |
-| `target`      | `string`                               | `node24`                                                                   |
-| `sourcemap`   | `boolean`                              | `false`                                                                    |
-| `minify`      | `boolean`                              | `false`                                                                    |
-| `external`    | `Array<string \| RegExp>`              | `[]`; `node:` dependencies always externalized                             |
-| `validate`    | `boolean`                              | `true`                                                                     |
+interface EntryOptions {
+  pattern: string;
+  name?: string;
+  root?: string;
+}
+```
 
-`PackageBinEntry` has `pattern: string`, optional `name?: string` (default: `"[name]"`), and optional `bin?: string`. The `name` template describes the source basename without its extension; `[name]` is replaced by the command from `package.json#bin`. For example, `name: "[name]-cli"` matches `release-cli.ts` for the `release` command. The `bin` template describes the expected output path. A source name template must contain at least one `[name]` placeholder.
+| Option | Default / behavior |
+| --- | --- |
+| `input` | Discover declared commands by basename when omitted. |
+| `outDir` | Optional scope and cleanup boundary; manifest determines actual destinations. |
+| `emptyOutDir` | `false`; requires explicit output directory when enabled. |
+| `target` | `node24` |
+| `sourcemap` | `false` |
+| `minify` | `false` |
+| `external` | `[]`; dependencies beginning with `node:` are always externalized. |
+| `validate` | `true`; checks generated executables, not input/manifest validation. |
 
-### Exports
+### Public exports
 
-- `discoverEntries(options, defaults?)` — synchronous general or manifest-filtered entry discovery for native Vite input.
-- `packageBin(options)` — Vite plugin coordinating builds and copying shell bins.
-- `readManagedPackageBins(root?)` — read and normalize manifest `bin` declarations.
-- `discoverCliEntries(entries?, root?, bins?, defaultBinPattern?, sources?)` — resolve entry paths.
-- `standaloneCliBuilds(entries, options?, root?, bins?)` — produce one Vite config for each Node command.
-- `copyShellCliEntries(entries, bins, root?)` — copy and chmod shell executables.
-- `validatePackageBins(bins, root?)` — check existence, executable bit, and shebang.
+- `packageBin(options?: PackageBinOptions | PackageBinOptions[]): Plugin`
+- `discoverEntries(options: EntryOptions | EntryOptions[]): Record<string, string>`
+- Types: `PackageBinOptions` and `EntryOptions`.
 
-Node output extensions: `.js`, `.mjs`, `.cjs`. Shell outputs: `.sh`. Each destination must be within the package root, and all destinations must be inside `outDir` when `emptyOutDir` is enabled.
-
-Each Node CLI is bundled independently; shared chunks are not supported for package-bin builds.
+The plugin requires a nonempty `package.json#bin` declaration and never modifies
+it. Node outputs support `.js`, `.mjs`, and `.cjs`; shell outputs use
+`.sh`. Destinations must be within the package root. Each Node CLI is bundled
+independently.
 
 ## Standalone entry discovery
-
-Use `discoverEntries()` directly in native Vite configuration, without the
-`packageBin()` plugin:
 
 ```ts
 import { defineConfig } from "vite";
@@ -45,9 +53,9 @@ export default defineConfig({
     outDir: "dist/bin",
     target: "node24",
     rolldownOptions: {
-      input: discoverEntries("src/**/*-cli.ts", {
+      input: discoverEntries({
+        pattern: "src/**/*-cli.ts",
         name: "[name]-cli",
-        manifest: "bin",
       }),
       output: { entryFileNames: "[name].mjs" },
     },
@@ -55,45 +63,41 @@ export default defineConfig({
 });
 ```
 
-The synchronous utility returns a `Record<string, string>` of names to absolute
-source paths. Omit `manifest` for general entry discovery. Use an array of
-strings or rule objects for mixed naming conventions; the optional second
-argument supplies shared defaults (`root`, `name`, and `manifest`).
-`manifest: "bin"` filters by declared command names and requires all declared
-commands to be matched across manifest-enabled rules for the same root.
-The `[name]` placeholder follows Vite naming conventions. Duplicate names from
-different files are rejected. Discovery alone does not configure executable
-permissions, shebangs, independent bundles, or manifest output destinations.
-
+The synchronous utility accepts one rule or an array of rules and returns a
+name-to-absolute-source-path map. Each rule has `pattern`, optional `name`
+(default `"[name]"`), and optional `root` (default current working directory).
+The name template matches the source basename without its extension. Duplicate
+names from different files are rejected. The utility never reads the package
+manifest and does not enforce executable requirements.
 
 ## Multiple build configurations
-
-Pass one options object or an array. Each configuration can have its own source
-rules, output directory and build options.
 
 ```ts
 packageBin([
   {
     outDir: "dist/bin",
     emptyOutDir: true,
-    entries: { pattern: "src/cli/**/*.ts", name: "[name]-cli" },
+    input: discoverEntries({
+      pattern: "src/cli/**/*-cli.ts",
+      name: "[name]-cli",
+    }),
   },
   {
     outDir: "scripts/bin",
     emptyOutDir: true,
-    entries: { pattern: "src/scripts/**/*.sh" },
+    input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
   },
 ]);
 ```
 
-The manifest determines executable destinations. Destination templates are
-optional filters in plugin configuration. With multiple configurations,
-an explicit `outDir` scopes each configuration to manifest destinations under
-that directory. Every command must be assigned exactly once; explicit source
-mappings take precedence over automatic discovery. All assignments are checked
-before cleanup. Overlapping cleanup directories are cleaned once; cleanup that
-would remove an input or overlap a non-cleaning configuration is rejected.
+Each configuration has independent build settings. The manifest supplies all
+command names and output destinations. An explicit `outDir` scopes multiple
+configurations and defines a cleanup boundary. Every declared command must be
+assigned exactly once; undeclared explicit inputs are rejected. All assignments
+are checked before cleanup. Overlapping cleanup directories are cleaned once;
+cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
 
-`packageBin()` and `packageBin({})` use manifest-driven default discovery.
-Cleanup defaults to false and requires an explicit `outDir` when enabled.
+`packageBin()` and `packageBin({})` automatically discover declared commands
+by source basename. Cleanup defaults to false and requires an explicit `outDir`
+when enabled. The plugin never rewrites the manifest.
 

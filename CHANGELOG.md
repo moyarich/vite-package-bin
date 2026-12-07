@@ -6,18 +6,20 @@
 
 ### Breaking changes
 
-- Standardize source and destination naming templates on Vite-style `[name]`. Replace legacy `{name}` destination placeholders with `[name]`.
+- Replace `entries` and `sources` with native Vite-style `input`; remove destination templates.
+- Simplify `discoverEntries()` to object or array rules using `[name]`, with no manifest filtering or shared defaults argument.
+- Keep manifest ownership and completeness validation in `packageBin()`; never modify the manifest.
 
 ### Added
 
 - Accept single or multiple package bin configurations with manifest-driven destinations, per-configuration build options and coordinated cleanup.
 
-- Export `discoverEntries()` for native Vite entry discovery with optional package bin filtering and mixed naming conventions.
+- Export `discoverEntries()` for native Vite entry discovery with mixed naming conventions and no manifest dependency.
 
 - Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
 
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.
-- Discover TypeScript entry points automatically or specify exact command-to-source mappings with `sources`.
+- Discover TypeScript entry points automatically or specify exact command-to-source mappings with `input`.
 - Generate ESM and CommonJS executables at manifest-defined paths, including nested output directories.
 - Add Node.js shebangs and executable permissions automatically.
 - Copy shell script commands alongside Node.js executables without bundling them.

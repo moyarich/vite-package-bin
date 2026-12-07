@@ -1,6 +1,6 @@
 # Building package bins
 
-Every `package.json#bin` command maps to exactly one source. Use explicit `sources` if names do not match.
+Every `package.json#bin` command maps to exactly one source. Use explicit `input` if names do not match.
 
 ```json
 {
@@ -20,7 +20,7 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      sources: {
+      input: {
         tool: "src/commands/main.ts",
         "check-dist": "src/commands/check-dist.ts",
       },
@@ -34,17 +34,21 @@ export default defineConfig({
 
 ## Name-based discovery
 
-Without `sources`, command names are matched against source basenames through configured `entries`. Narrow glob patterns when helper files or duplicate basenames could otherwise be included.
+Omit `input` for automatic manifest-driven discovery, or use
+`discoverEntries()` to select specific files.
 
 ```ts
+import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  entries: [{ pattern: "src/commands/**/*.ts" }],
+  input: discoverEntries({ pattern: "src/commands/**/*.ts" }),
 });
 ```
 
-Name-based discovery expects the template destination `./dist/bin/[name].mjs` in this example. Use explicit `sources` for custom output paths.
+All explicit inputs must match declared commands. The manifest supplies the
+output destinations, and the plugin validates the combined inputs before building.
 
 ## Shell commands
 
@@ -52,11 +56,11 @@ Shell scripts are copied rather than bundled. They need an existing shebang such
 
 ## Output validation
 
-The plugin sets execute permissions and validates each declared output by default. The `emptyOutDir` option clears the configured directory before rebuilding; all bin destinations must be under that directory. Separate Node entry points each produce a standalone bundle—there is no cross-command shared-chunk output.
+The plugin sets execute permissions and validates each declared output by default. The `emptyOutDir` option clears the configured directory before rebuilding; all bin destinations owned by that configuration must be under that directory. Separate Node entry points each produce a standalone bundle—there is no cross-command shared-chunk output.
 
 ## Troubleshooting
 
-- **No source matched:** Provide a `sources` entry for the bin or correct the discovery patterns and `bin` paths.
-- **Source collision:** Narrow `entries` or explicitly map the command using `sources`.
+- **No source matched:** Provide a `input` entry for the bin or correct the discovery patterns and `bin` paths.
+- **Source collision:** Narrow discovery patterns or explicitly map the command using `input`.
 - **Missing shebang:** Add one to shell sources; Node executables are given a Node shebang automatically.
 - **Unexpected distribution path:** Check the exact value of `package.json#bin`.
