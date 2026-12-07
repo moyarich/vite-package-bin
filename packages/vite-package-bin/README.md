@@ -141,17 +141,17 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 
 ## Configuration
 
-| Option | Default | Purpose |
-| --- | --- | --- |
-| `sources` | — | Map command names to exact source paths. |
-| `entries` | TypeScript and shell discovery | Configure source globs and destination templates. |
-| `emptyOutDir` | Required | Choose whether to clean the output directory before building. |
-| `outDir` | `bin` | Set the default output directory and cleanup target. |
-| `target` | `node24` | Set the Node.js build target. |
-| `external` | `[]` | Leave additional dependencies outside the bundle. |
-| `sourcemap` | `false` | Generate source maps. |
-| `minify` | `false` | Minify Node bundles. |
-| `validate` | `true` | Check that declared executables exist, have executable permissions and start with a shebang. |
+| Option        | Default                        | Purpose                                                                                      |
+| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `sources`     | —                              | Map command names to exact source paths.                                                     |
+| `entries`     | TypeScript and shell discovery | Configure source globs and destination templates.                                            |
+| `emptyOutDir` | Required                       | Choose whether to clean the output directory before building.                                |
+| `outDir`      | `bin`                          | Set the default output directory and cleanup target.                                         |
+| `target`      | `node24`                       | Set the Node.js build target.                                                                |
+| `external`    | `[]`                           | Leave additional dependencies outside the bundle.                                            |
+| `sourcemap`   | `false`                        | Generate source maps.                                                                        |
+| `minify`      | `false`                        | Minify Node bundles.                                                                         |
+| `validate`    | `true`                         | Check that declared executables exist, have executable permissions and start with a shebang. |
 
 ## Important behavior
 
