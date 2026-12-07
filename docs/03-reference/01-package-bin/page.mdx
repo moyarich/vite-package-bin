@@ -14,7 +14,7 @@ Import `packageBin` from `@moyarich/vite-plugin-package-bin` and add it to `plug
 | `external`    | `Array<string \| RegExp>`              | `[]`; `node:` dependencies always externalized                             |
 | `validate`    | `boolean`                              | `true`                                                                     |
 
-`PackageBinEntry` has `pattern: string` and optional `bin?: string`; `{name}` in the template is replaced by the source basename.
+`PackageBinEntry` has `pattern: string` and optional `bin?: string` and `suffix?: string`; `{name}` in the template is replaced by the source basename after removing the configured suffix. For example, `suffix: "-cli"` maps `release-cli.ts` to `release`.
 
 ### Exports
 

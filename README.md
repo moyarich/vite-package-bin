@@ -137,6 +137,18 @@ packageBin({
 
 The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit mappings for custom output names, extensions or paths. Ambiguous matches fail the build rather than silently selecting a source.
 
+For entry files named `<command>-cli.ts`, configure a source suffix instead of listing each source:
+
+```ts
+packageBin({
+  emptyOutDir: true,
+  outDir: "dist/bin",
+  entries: { pattern: "src/**/*-cli.ts", suffix: "-cli" },
+});
+```
+
+For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`.
+
 ## Configuration
 
 | Option        | Default                        | Purpose                                                                                      |

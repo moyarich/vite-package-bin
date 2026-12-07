@@ -42,3 +42,21 @@ test("ignores source files that are not managed package bins", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("discovers suffixed CLI sources with manifest paths without dot prefixes", async () => {
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
+  try {
+    await mkdir(join(root, "src"), { recursive: true });
+    await writeFile(join(root, "src/release-cli.ts"), "export {};");
+    await writeFile(join(root, "src/release.ts"), "export {};");
+    const entries = await discoverCliEntries(
+      { pattern: "src/**/*.ts", suffix: "-cli" },
+      root,
+      { release: "dist/bin/release.mjs" },
+      "./dist/bin/{name}.mjs",
+    );
+    assert.deepEqual(entries, { release: join(root, "src/release-cli.ts") });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
