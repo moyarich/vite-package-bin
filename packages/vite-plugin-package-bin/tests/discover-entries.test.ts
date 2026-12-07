@@ -31,7 +31,7 @@ test("discovers named entries with mixed patterns and optional defaults", () => 
         [
           { pattern: "src/*-cli.ts", name: "[name]-cli" },
           "src/publish.ts",
-          { pattern: "src/cli-*.ts", name: "cli-{name}-command" },
+          { pattern: "src/cli-*.ts", name: "cli-[name]-command" },
           { pattern: "src/repeat*.ts", name: "[name]-[name]" },
         ],
         { root },
@@ -93,6 +93,10 @@ test("supports scoped string bins and detects collisions", () => {
     );
     assert.throws(
       () => discoverEntries("src/*.ts", { root, name: "fixed" }),
+      /Source name template/,
+    );
+    assert.throws(
+      () => discoverEntries("src/*.ts", { root, name: "{name}" }),
       /Source name template/,
     );
   });

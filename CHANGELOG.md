@@ -4,6 +4,10 @@
 
 `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js CLI executables.
 
+### Breaking changes
+
+- Standardize source and destination naming templates on Vite-style `[name]`. Replace legacy `{name}` destination placeholders with `[name]`.
+
 ### Added
 
 - Export `discoverEntries()` for native Vite entry discovery with optional package bin filtering and mixed naming conventions.

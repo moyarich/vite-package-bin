@@ -130,12 +130,12 @@ packageBin({
   outDir: "dist/bin",
   entries: [
     { pattern: "src/cli/**/*.ts" },
-    { pattern: "src/cli/**/*.sh", bin: "./dist/bin/{name}.sh" },
+    { pattern: "src/cli/**/*.sh", bin: "./dist/bin/[name].sh" },
   ],
 });
 ```
 
-The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit mappings for custom output names, extensions or paths. Ambiguous matches fail the build rather than silently selecting a source.
+The default Node discovery pattern expects `./<outDir>/[name].mjs`. Use explicit mappings for custom output names, extensions or paths. Ambiguous matches fail the build rather than silently selecting a source.
 
 For entry files named `<command>-cli.ts`, configure a source name template instead of listing each source:
 
@@ -143,11 +143,11 @@ For entry files named `<command>-cli.ts`, configure a source name template inste
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  entries: { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+  entries: { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
 });
 ```
 
-For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`. The template describes the source basename without its extension. Use `{name}` for the manifest command, with literal text before or after it (for example, `cli-{name}` or `{name}.command`). The default is `{name}`.
+For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`. The template describes the source basename without its extension. Use `[name]` for the manifest command, with literal text before or after it (for example, `cli-[name]` or `[name].command`). The default is `[name]`.
 
 
 ## Standalone entry discovery
@@ -181,7 +181,7 @@ strings or rule objects for mixed naming conventions; the optional second
 argument supplies shared defaults (`root`, `name`, and `manifest`).
 `manifest: "bin"` filters by declared command names and requires all declared
 commands to be matched across manifest-enabled rules for the same root.
-Both `[name]` and `{name}` placeholders are supported. Duplicate names from
+The `[name]` placeholder follows Vite naming conventions. Duplicate names from
 different files are rejected. Discovery alone does not configure executable
 permissions, shebangs, independent bundles, or manifest output destinations.
 

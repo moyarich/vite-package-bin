@@ -54,7 +54,7 @@ const managedBinExtensions = new Set([".js", ".mjs", ".cjs", ".sh"]);
 
 const defaultEntries: PackageBinEntry[] = [
   { pattern: "src/**/*.ts" },
-  { pattern: "src/cli/**/*.sh", bin: "./bin/{name}.sh" },
+  { pattern: "src/cli/**/*.sh", bin: "./bin/[name].sh" },
 ];
 
 export async function readManagedPackageBins(
@@ -70,7 +70,7 @@ export async function discoverCliEntries(
   entryOptions: PackageBinOptions["entries"] = defaultEntries,
   root = process.cwd(),
   bins?: PackageBins,
-  defaultBinPattern = "./bin/{name}.mjs",
+  defaultBinPattern = "./bin/[name].mjs",
   sources: Record<string, string> = {},
 ): Promise<Record<string, string>> {
   const entryRules = (
@@ -93,10 +93,13 @@ export async function discoverCliEntries(
     candidates.set(name, [sourcePath]);
   }
   for (const entryRule of entryRules) {
+    if (entryRule.bin.includes("{name}")) {
+      throw new Error('Bin destination templates use "[name]", not "{name}"');
+    }
     for (const [name, source] of discoverCandidates(entryRule, root)) {
       if (!Object.hasOwn(managedBins, name) || Object.hasOwn(sources, name))
         continue;
-      const expectedBin = entryRule.bin.replace(/\[name\]|\{name\}/g, () => name);
+      const expectedBin = entryRule.bin.replaceAll("[name]", () => name);
       if (resolve(root, managedBins[name]) !== resolve(root, expectedBin))
         continue;
       const matches = candidates.get(name) ?? [];
@@ -277,14 +280,14 @@ export function packageBin(options: PackageBinOptions): Plugin {
       const bins = await readManagedPackageBins(root);
       const outDir = options.outDir ?? "bin";
       const entryOptions = options.entries ?? [
-        { pattern: "src/**/*.ts", bin: `./${outDir}/{name}.mjs` },
-        { pattern: "src/cli/**/*.sh", bin: `./${outDir}/{name}.sh` },
+        { pattern: "src/**/*.ts", bin: `./${outDir}/[name].mjs` },
+        { pattern: "src/cli/**/*.sh", bin: `./${outDir}/[name].sh` },
       ];
       const entries = await discoverCliEntries(
         entryOptions,
         root,
         bins,
-        `./${outDir}/{name}.mjs`,
+        `./${outDir}/[name].mjs`,
         options.sources,
       );
       if (Object.keys(entries).length === 0)

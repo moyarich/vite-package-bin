@@ -50,10 +50,10 @@ test("discovers CLI sources using a name template and normalized bin paths", asy
     await writeFile(join(root, "src/release-cli.ts"), "export {};");
     await writeFile(join(root, "src/release.ts"), "export {};");
     const entries = await discoverCliEntries(
-      { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+      { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
       root,
       { release: "dist/bin/release.mjs" },
-      "./dist/bin/{name}.mjs",
+      "./dist/bin/[name].mjs",
     );
     assert.deepEqual(entries, { release: join(root, "src/release-cli.ts") });
   } finally {
@@ -70,9 +70,9 @@ test("matches prefix, suffix and repeated name templates literally", async () =>
     await writeFile(join(root, "src/a$&-a$&.ts"), "export {};");
     const entries = await discoverCliEntries(
       [
-        { pattern: "src/**/*.ts", name: "cli-{name}-command" },
-        { pattern: "src/**/*.ts", name: "{name}.command" },
-        { pattern: "src/**/*.ts", name: "{name}-{name}" },
+        { pattern: "src/**/*.ts", name: "cli-[name]-command" },
+        { pattern: "src/**/*.ts", name: "[name].command" },
+        { pattern: "src/**/*.ts", name: "[name]-[name]" },
       ],
       root,
       {
@@ -108,9 +108,9 @@ test("combines named and default discovery rules with shell bins", async () => {
     await writeFile(join(root, "scripts/setup.sh"), "#!/bin/sh\n");
     const entries = await discoverCliEntries(
       [
-        { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+        { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
         { pattern: "src/**/*.ts" },
-        { pattern: "scripts/**/*.sh", bin: "./dist/bin/{name}.sh" },
+        { pattern: "scripts/**/*.sh", bin: "./dist/bin/[name].sh" },
       ],
       root,
       {
@@ -118,7 +118,7 @@ test("combines named and default discovery rules with shell bins", async () => {
         publish: "dist/bin/publish.mjs",
         setup: "dist/bin/setup.sh",
       },
-      "./dist/bin/{name}.mjs",
+      "./dist/bin/[name].mjs",
     );
     assert.deepEqual(entries, {
       release: join(root, "src/release-cli.ts"),
@@ -139,7 +139,7 @@ test("explicit sources override both named and default discovery rules", async (
     await writeFile(join(root, "src/publish.ts"), "export {};");
     await writeFile(join(root, "src/main.ts"), "export {};");
     const rules = [
-      { pattern: "src/**/*-cli.ts", name: "{name}-cli" },
+      { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
       { pattern: "src/**/*.ts" },
     ];
     const bins = {
@@ -156,7 +156,7 @@ test("explicit sources override both named and default discovery rules", async (
       rules,
       root,
       bins,
-      "./bin/{name}.mjs",
+      "./bin/[name].mjs",
       { release: "src/main.ts" },
     );
     assert.deepEqual(entries, {
@@ -191,4 +191,16 @@ test("shares Vite-style naming with standalone discovery and checks destinations
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("rejects legacy destination placeholders", async () => {
+  await assert.rejects(
+    () =>
+      discoverCliEntries(
+        { pattern: "src/**/*.ts", bin: "./bin/{name}.mjs" },
+        process.cwd(),
+        { release: "./bin/release.mjs" },
+      ),
+    /Bin destination templates use/,
+  );
 });

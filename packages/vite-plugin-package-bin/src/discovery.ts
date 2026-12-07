@@ -19,9 +19,9 @@ export function normalizePackageBins(pkg: {
 }
 
 function nameMatcher(template: string): RegExp {
-  const parts = template.split(/\[name\]|\{name\}/);
+  const parts = template.split("[name]");
   if (parts.length < 2)
-    throw new Error('Source name template must include "[name]" or "{name}"');
+    throw new Error('Source name template must include "[name]"');
   const literal = (value: string) =>
     value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = parts
