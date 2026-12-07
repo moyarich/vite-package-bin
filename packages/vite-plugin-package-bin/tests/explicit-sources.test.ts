@@ -6,7 +6,7 @@ import { test } from "vitest";
 import {
   discoverCliEntries,
   standaloneCliBuilds,
-} from "../src/packageBinBuild.ts";
+} from "../src/packageBin.ts";
 
 test("explicit mappings use command names rather than source basenames", async () => {
   const root = await mkdtemp(join(tmpdir(), "bins-"));

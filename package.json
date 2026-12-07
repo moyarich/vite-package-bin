@@ -1,5 +1,5 @@
 {
-  "name": "vite-package-bin-workspace",
+  "name": "vite-plugin-package-bin-workspace",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,9 +8,9 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace @moyarich/vite-package-bin",
-    "test": "npm run test --workspace @moyarich/vite-package-bin",
-    "typecheck": "npm run typecheck --workspace @moyarich/vite-package-bin",
+    "build": "npm run build --workspace @moyarich/vite-plugin-package-bin",
+    "test": "npm run test --workspace @moyarich/vite-plugin-package-bin",
+    "typecheck": "npm run typecheck --workspace @moyarich/vite-plugin-package-bin",
     "prepare": "npm run build",
     "setup:playground": "node scripts/setup-playground.mjs",
     "build:playground": "node scripts/setup-playground.mjs && npm --prefix apps/playground run build",

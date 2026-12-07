@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Initial release of `@moyarich/vite-package-bin`, a Vite plugin for building installable Node.js CLI executables.
+`@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js CLI executables.
 
 ### Added
 
@@ -17,8 +17,10 @@ Initial release of `@moyarich/vite-package-bin`, a Vite plugin for building inst
 - Guard against output paths outside the package root and inconsistent cleanup destinations.
 - Include getting-started instructions, configuration guidance and single-command and multi-command examples.
 
-### Requirements and limitations
+### Requirements
 
 - Node.js 22.12.0 or newer and Vite 8.3.1 or newer; generated bundles default to `node24` and can target `node22`.
+
+### limitations
 - Each Node executable is bundled independently; commands do not share generated chunks.
 - Shell scripts require their own shebang and a compatible shell on the target machine.

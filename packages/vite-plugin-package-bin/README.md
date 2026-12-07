@@ -1,4 +1,4 @@
-# Vite Package Bin
+# Vite Plugin Package Bin
 
 Build installable Node.js command-line tools with Vite. Declare your commands in `package.json`, point the plugin at their source files, and get executable bundles at the paths npm expects.
 
@@ -27,7 +27,7 @@ Set `NODE_AUTH_TOKEN` to a GitHub token with package read access in your environ
 Once the package is published, install it as a development dependency:
 
 ```sh
-npm install -D @moyarich/vite-package-bin vite typescript
+npm install -D @moyarich/vite-plugin-package-bin vite typescript
 ```
 
 ## Quick start
@@ -66,11 +66,11 @@ Create `vite.config.ts`:
 
 ```ts
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-package-bin";
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 
 export default defineConfig({
   plugins: [
-    packageBinBuild({
+    packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
       sources: {
@@ -109,7 +109,7 @@ Add each command and its destination to `package.json#bin`:
 Then map the commands to their sources:
 
 ```ts
-packageBinBuild({
+packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
   sources: {
@@ -127,7 +127,7 @@ Shell scripts must include their own shebang, such as `#!/usr/bin/env bash`. Eac
 When command names match source basenames, omit `sources` and optionally narrow discovery:
 
 ```ts
-packageBinBuild({
+packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
   entries: [
@@ -163,10 +163,10 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 
 ## More examples and documentation
 
-- [Single-command and multi-command examples](https://github.com/moyarich/vite-package-bin/tree/main/packages/vite-package-bin/tests/fixtures)
+- [Single-command and multi-command examples](https://github.com/moyarich/vite-plugin-package-bin/tree/main/packages/vite-plugin-package-bin/tests/fixtures)
 - [Getting started](docs/01-getting-started/page.mdx)
-- [Building package bins](https://github.com/moyarich/vite-package-bin/tree/main/docs/02-guides/01-building-package-bins/page.mdx)
-- [API reference](https://github.com/moyarich/vite-package-bin/tree/main/docs/03-reference/01-package-bin-build/page.mdx)
+- [Building package bins](https://github.com/moyarich/vite-plugin-package-bin/tree/main/docs/02-guides/01-building-package-bins/page.mdx)
+- [API reference](https://github.com/moyarich/vite-plugin-package-bin/tree/main/docs/03-reference/01-package-bin/page.mdx)
 
 ## License
 

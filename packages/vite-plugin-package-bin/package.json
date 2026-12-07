@@ -1,5 +1,5 @@
 {
-  "name": "@moyarich/vite-package-bin",
+  "name": "@moyarich/vite-plugin-package-bin",
   "version": "0.1.0",
   "description": "Vite plugin for building package.json bin entries as standalone Node.js executables.",
   "type": "module",
@@ -31,8 +31,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/moyarich/vite-package-bin.git",
-    "directory": "packages/vite-package-bin"
+    "url": "git+https://github.com/moyarich/vite-plugin-package-bin.git",
+    "directory": "packages/vite-plugin-package-bin"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",
@@ -48,13 +48,13 @@
   "author": "Moya Richards",
   "keywords": [
     "vite",
-    "plugin",
+    "vite-plugin",
     "cli",
     "package-bin",
     "nodejs"
   ],
-  "homepage": "https://github.com/moyarich/vite-package-bin#readme",
+  "homepage": "https://github.com/moyarich/vite-plugin-package-bin#readme",
   "bugs": {
-    "url": "https://github.com/moyarich/vite-package-bin/issues"
+    "url": "https://github.com/moyarich/vite-plugin-package-bin/issues"
   }
 }

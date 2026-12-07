@@ -3,10 +3,10 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { discoverCliEntries } from "../src/packageBinBuild.ts";
+import { discoverCliEntries } from "../src/packageBin.ts";
 
 test("finds managed bins across multiple source locations", async () => {
-  const root = await mkdtemp(join(tmpdir(), "package-bin-build-"));
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     await mkdir(join(root, "src/release"), { recursive: true });
     await mkdir(join(root, "scripts/diagnostics"), { recursive: true });
@@ -29,7 +29,7 @@ test("finds managed bins across multiple source locations", async () => {
 });
 
 test("ignores source files that are not managed package bins", async () => {
-  const root = await mkdtemp(join(tmpdir(), "package-bin-build-"));
+  const root = await mkdtemp(join(tmpdir(), "package-bin-"));
   try {
     await mkdir(join(root, "src"), { recursive: true });
     await writeFile(join(root, "src/release.ts"), "export {};");

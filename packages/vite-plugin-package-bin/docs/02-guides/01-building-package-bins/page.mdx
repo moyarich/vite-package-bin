@@ -13,11 +13,11 @@ Every `package.json#bin` command maps to exactly one source. Use explicit `sourc
 
 ```ts
 import { defineConfig } from "vite";
-import { packageBinBuild } from "@moyarich/vite-package-bin";
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 
 export default defineConfig({
   plugins: [
-    packageBinBuild({
+    packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
       sources: {
@@ -37,7 +37,7 @@ export default defineConfig({
 Without `sources`, command names are matched against source basenames through configured `entries`. Narrow glob patterns when helper files or duplicate basenames could otherwise be included.
 
 ```ts
-packageBinBuild({
+packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
   entries: [{ pattern: "src/commands/**/*.ts" }],
@@ -48,7 +48,7 @@ Name-based discovery expects the template destination `./dist/bin/{name}.mjs` in
 
 ## Shell commands
 
-Shell scripts are copied rather than bundled. They need an existing shebang such as `#!/usr/bin/env bash`, and a matching `.sh` bin path. See [examples](https://github.com/moyarich/vite-package-bin/tree/main/packages/vite-package-bin/tests/fixtures).
+Shell scripts are copied rather than bundled. They need an existing shebang such as `#!/usr/bin/env bash`, and a matching `.sh` bin path. See [examples](https://github.com/moyarich/vite-plugin-package-bin/tree/main/packages/vite-plugin-package-bin/tests/fixtures).
 
 ## Output validation
 

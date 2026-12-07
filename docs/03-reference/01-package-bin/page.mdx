@@ -1,6 +1,6 @@
-# API reference: `packageBinBuild`
+# API reference: `packageBin`
 
-Import `packageBinBuild` from `@moyarich/vite-package-bin` and add it to `plugins` in `vite.config.ts`.
+Import `packageBin` from `@moyarich/vite-plugin-package-bin` and add it to `plugins` in `vite.config.ts`.
 
 | Option        | Type                                   | Default / behavior                                                         |
 | ------------- | -------------------------------------- | -------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ Import `packageBinBuild` from `@moyarich/vite-package-bin` and add it to `plugin
 
 ### Exports
 
-- `packageBinBuild(options)` — Vite plugin coordinating builds and copying shell bins.
+- `packageBin(options)` — Vite plugin coordinating builds and copying shell bins.
 - `readManagedPackageBins(root?)` — read and normalize manifest `bin` declarations.
 - `discoverCliEntries(entries?, root?, bins?, defaultBinPattern?, sources?)` — resolve entry paths.
 - `standaloneCliBuilds(entries, options?, root?, bins?)` — produce one Vite config for each Node command.

@@ -25,7 +25,7 @@ export interface PackageBinEntry {
   bin?: string;
 }
 
-export interface PackageBinBuildOptions {
+export interface PackageBinOptions {
   entries?: PackageBinEntry | PackageBinEntry[];
   /** Exact source paths indexed by package.json bin command name. */
   sources?: Record<string, string>;
@@ -75,7 +75,7 @@ export async function readManagedPackageBins(
 }
 
 export async function discoverCliEntries(
-  entryOptions: PackageBinBuildOptions["entries"] = defaultEntries,
+  entryOptions: PackageBinOptions["entries"] = defaultEntries,
   root = process.cwd(),
   bins?: PackageBins,
   defaultBinPattern = "./bin/{name}.mjs",
@@ -122,7 +122,7 @@ export async function discoverCliEntries(
           ...matches.map((match) => `  - ${match}`),
           "",
           "Each package bin must resolve to exactly one source file.",
-          'Narrow packageBinBuild({ entries: { pattern: "..." } }) to the directory containing executable entry points.',
+          'Narrow packageBin({ entries: { pattern: "..." } }) to the directory containing executable entry points.',
           'For example: entries: { pattern: "src/cli/**/*.ts" }',
         ].join("\n"),
       );
@@ -166,7 +166,7 @@ export async function validatePackageBins(
 
 export function standaloneCliBuilds(
   entries: Record<string, string>,
-  options: Omit<PackageBinBuildOptions, "entries" | "emptyOutDir"> = {},
+  options: Omit<PackageBinOptions, "entries" | "emptyOutDir"> = {},
   root = process.cwd(),
   bins?: PackageBins,
 ): StandaloneCliBuild[] {
@@ -244,11 +244,11 @@ export async function copyShellCliEntries(
  * Vite plugin that builds Node.js package bins as independent executables and
  * copies shell package bins as executable scripts.
  */
-export function packageBinBuild(options: PackageBinBuildOptions): Plugin {
-  const virtualEntry = "\0moyarich:package-bin-build";
+export function packageBin(options: PackageBinOptions): Plugin {
+  const virtualEntry = "\0vite-plugin-package-bin";
   let resolvedConfig: ResolvedConfig;
   return {
-    name: "moyarich:package-bin-build",
+    name: "vite-plugin-package-bin",
     enforce: "pre",
     config() {
       return {
@@ -260,7 +260,7 @@ export function packageBinBuild(options: PackageBinBuildOptions): Plugin {
             onwarn(warning, warn) {
               if (
                 warning.code === "EMPTY_BUNDLE" &&
-                warning.message.includes("package-bin-build")
+                warning.message.includes("vite-plugin-package-bin")
               )
                 return;
               warn(warning);
