@@ -1,19 +1,28 @@
 # Getting started
 
-Install `@moyarich/vite-plugin-package-bin` and Vite in the package that owns your CLI. Use Node.js 22.12.0 or newer. Set `target: "node22"` for Node.js 22 executables; the default is `node24`. Runtime dependencies must also support the selected target.
+Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. Generated executables target Node.js 24 by default. For Node.js 22 consumers, set `target: "node22"` and use compatible runtime APIs and dependencies.
+
+Configure GitHub Packages in your project's `.npmrc`:
+
+```ini
+@moyarich:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+Set `NODE_AUTH_TOKEN` to a GitHub token with package read access. Never commit the token. When the package is available in the registry, install it as a development dependency:
 
 ```sh
 npm install -D @moyarich/vite-plugin-package-bin vite typescript
 ```
-
-The repository's publishing registry is GitHub Packages; configure registry authentication if installing from there.
 
 ## Declare the executable
 
 ```json
 {
   "name": "@example/hello-cli",
+  "version": "1.0.0",
   "type": "module",
+  "files": ["dist"],
   "bin": { "hello-cli": "./dist/bin/hello-cli.mjs" },
   "scripts": { "build": "vite build" }
 }

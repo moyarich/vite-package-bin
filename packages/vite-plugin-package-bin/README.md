@@ -13,18 +13,16 @@ Build installable Node.js command-line tools with Vite. Declare your commands in
 
 ## Installation
 
-Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. The default bundle target remains `node24`; specify `target: "node22"` for Node.js 22 consumers and ensure runtime APIs and dependencies are compatible.
+Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. Generated executables target Node.js 24 by default. For Node.js 22 consumers, set `target: "node22"` and use compatible runtime APIs and dependencies.
 
-The package is configured for GitHub Packages. Add the following to your project's `.npmrc`:
+Configure GitHub Packages in your project's `.npmrc`:
 
 ```ini
 @moyarich:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 ```
 
-Set `NODE_AUTH_TOKEN` to a GitHub token with package read access in your environment. Do not commit the token itself.
-
-Once the package is published, install it as a development dependency:
+Set `NODE_AUTH_TOKEN` to a GitHub token with package read access. Never commit the token. When the package is available in the registry, install it as a development dependency:
 
 ```sh
 npm install -D @moyarich/vite-plugin-package-bin vite typescript
@@ -161,9 +159,8 @@ The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit
 - With `emptyOutDir: true`, the configured output directory is removed before building. Use a dedicated generated directory, never a source directory. All bin destinations must be inside that directory.
 - Shell scripts need a compatible shell on the target machine.
 
-## More examples and documentation
+## Documentation and examples
 
-- [Single-command and multi-command examples](https://github.com/moyarich/vite-plugin-package-bin/tree/main/packages/vite-plugin-package-bin/tests/fixtures)
 - [Getting started](docs/01-getting-started/page.mdx)
 - [Building package bins](https://github.com/moyarich/vite-plugin-package-bin/tree/main/docs/02-guides/01-building-package-bins/page.mdx)
 - [API reference](https://github.com/moyarich/vite-plugin-package-bin/tree/main/docs/03-reference/01-package-bin/page.mdx)
