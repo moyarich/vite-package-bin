@@ -19,6 +19,7 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   mkdir,
   readFile,
   rm,
+  stat: async () => ({ isFile: () => true }),
 }));
 
 vi.mock("node:fs", async (importOriginal) => ({
@@ -142,8 +143,8 @@ async function runPlugin(options: Parameters<typeof packageBin>[0]) {
 
 test("builds multiple configurations with individual settings and one cleanup", async () => {
   await runPlugin([
-    { outDir: "dist/bin", entries: { pattern: "src/**/*.ts" }, emptyOutDir: true, target: "node22", validate: false },
-    { outDir: "dist/bin", entries: { pattern: "src/cli/**/*.sh" }, emptyOutDir: true, validate: false },
+    { outDir: "dist/bin", input: { release: "src/release.ts" }, emptyOutDir: true, target: "node22", validate: false },
+    { outDir: "dist/bin", input: { install: "src/cli/install.sh" }, emptyOutDir: true, validate: false },
   ]);
   expect(rm).toHaveBeenCalledTimes(1);
   expect(build).toHaveBeenCalledWith(expect.objectContaining({
@@ -185,4 +186,33 @@ test("supports separate output directories and rejects missing commands before c
     { outDir: "other", emptyOutDir: true, validate: false },
   ])).rejects.toThrow(/No source entry matched package bin "install"/);
   expect(rm).not.toHaveBeenCalled();
+});
+
+test("rejects undeclared explicit inputs before cleanup even with validation disabled", async () => {
+  await expect(runPlugin({
+    input: { helper: "src/helper.ts" },
+    outDir: "dist/bin",
+    emptyOutDir: true,
+    validate: false,
+  })).rejects.toThrow(/not declared in package.json#bin/);
+  expect(rm).not.toHaveBeenCalled();
+});
+
+test("rejects missing declared commands collectively", async () => {
+  await expect(runPlugin({ input: "src/release.ts", validate: false }))
+    .rejects.toThrow(/No source entry matched package bin "install"/);
+  expect(build).not.toHaveBeenCalled();
+});
+
+test("requires a nonempty manifest bin", async () => {
+  readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
+  await expect(runPlugin({ input: ["src/release.ts"], validate: false }))
+    .rejects.toThrow(/package.json#bin must declare/);
+  expect(build).not.toHaveBeenCalled();
+});
+
+test("accepts native path arrays and basename-derived names", async () => {
+  await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
+  expect(build).toHaveBeenCalledTimes(1);
+  expect(copyFile).toHaveBeenCalledTimes(1);
 });

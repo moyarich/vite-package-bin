@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
-import { discoverCliEntries } from "../src/packageBin.ts";
+import { resolvePackageBinInput } from "../src/packageBin.ts";
 
 test("reports source collisions with troubleshooting guidance", async () => {
   const root = await mkdtemp(join(tmpdir(), "package-bin-"));
@@ -13,7 +13,7 @@ test("reports source collisions with troubleshooting guidance", async () => {
     await writeFile(join(root, "src/cli/release.ts"), "export {};");
     await assert.rejects(
       () =>
-        discoverCliEntries({ pattern: "src/**/*.ts" }, root, {
+        resolvePackageBinInput(undefined, root, {
           release: "./bin/release.mjs",
         }),
       (error: Error) => {

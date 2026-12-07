@@ -24,17 +24,8 @@ import {
   type PackageBins,
 } from "./discovery.ts";
 
-export interface PackageBinEntry {
-  pattern: string;
-  bin?: string;
-  /** Source basename template, without extension (default: [name]). */
-  name?: string;
-}
-
 export interface PackageBinOptions {
-  entries?: PackageBinEntry | PackageBinEntry[];
-  /** Exact source paths indexed by package.json bin command name. */
-  sources?: Record<string, string>;
+  input?: string | string[] | Record<string, string>;
   /** Clean the configured output directory before building (default: false). */
   emptyOutDir?: boolean;
   outDir?: string;
@@ -53,11 +44,6 @@ export interface StandaloneCliBuild {
 
 const managedBinExtensions = new Set([".js", ".mjs", ".cjs", ".sh"]);
 
-const defaultEntries: PackageBinEntry[] = [
-  { pattern: "src/**/*.ts" },
-  { pattern: "src/cli/**/*.sh", bin: "./bin/[name].sh" },
-];
-
 export async function readManagedPackageBins(
   root: string,
 ): Promise<PackageBins> {
@@ -67,79 +53,43 @@ export async function readManagedPackageBins(
   );
 }
 
-export async function discoverCliEntries(
-  entryOptions: PackageBinOptions["entries"] = defaultEntries,
-  root = process.cwd(),
-  bins?: PackageBins,
-  defaultBinPattern = "./bin/[name].mjs",
-  sources: Record<string, string> = {},
-): Promise<Record<string, string>> {
-  return resolveCliEntries(entryOptions, root, bins ?? (await readManagedPackageBins(root)), defaultBinPattern, sources, false);
-}
-
-async function resolveCliEntries(
-  entryOptions: NonNullable<PackageBinOptions["entries"]>,
+/** Resolve explicit native Vite inputs, or discover declared commands by basename. */
+export async function resolvePackageBinInput(
+  input: PackageBinOptions["input"],
   root: string,
-  managedBins: PackageBins,
-  defaultBinPattern: string | null,
-  sources: Record<string, string>,
-  partial: boolean,
+  bins: PackageBins,
 ): Promise<Record<string, string>> {
-  const entryRules = (
-    Array.isArray(entryOptions) ? entryOptions : [entryOptions]
-  ).map((entry) => ({ bin: defaultBinPattern, ...entry }));
-  const candidates = new Map<string, string[]>();
-  for (const [name, source] of Object.entries(sources)) {
-    if (!Object.hasOwn(managedBins, name)) {
-      throw new Error(
-        `Source mapping "${name}" is not declared in package.json#bin`,
-      );
-    }
-    const sourcePath = resolve(root, source);
-    if (!withinRoot(root, sourcePath))
-      throw new Error(`Source path escapes package root: ${source}`);
-    if (!(await stat(sourcePath).catch(() => null))?.isFile()) {
-      throw new Error(`CLI source not found: ${source}`);
-    }
-    candidates.set(name, [sourcePath]);
-  }
-  for (const entryRule of entryRules) {
-    if (entryRule.bin?.includes("{name}")) {
-      throw new Error('Bin destination templates use "[name]", not "{name}"');
-    }
-    for (const [name, source] of discoverCandidates(entryRule, root)) {
-      if (!Object.hasOwn(managedBins, name) || Object.hasOwn(sources, name))
-        continue;
-      const expectedBin = entryRule.bin?.replaceAll("[name]", () => name);
-      if (expectedBin && resolve(root, managedBins[name]) !== resolve(root, expectedBin))
-        continue;
-      if ((extname(source) === ".sh") !== (extname(managedBins[name]) === ".sh"))
-        continue;
-      const matches = candidates.get(name) ?? [];
-      matches.push(source);
-      candidates.set(name, matches);
-    }
-  }
   const entries = new Map<string, string>();
-  for (const name of Object.keys(managedBins)) {
-    const matches = [...new Set(candidates.get(name) ?? [])];
-    if (matches.length === 0) {
-      if (partial) continue;
-      throw new Error(`No source entry matched package bin "${name}"`);
+  function add(name: string, source: string) {
+    const previous = entries.get(name);
+    if (previous && previous !== source)
+      throw new Error(`Package bin source collision for "${name}": ${previous}, ${source}. Narrow discovery with discoverEntries({ pattern: "src/cli/**/*.ts" }).`);
+    entries.set(name, source);
+  }
+  if (input === undefined) {
+    for (const pattern of ["src/**/*.ts", "src/cli/**/*.sh"]) {
+      for (const [name, source] of discoverCandidates({ pattern }, root)) {
+        if (!Object.hasOwn(bins, name)) continue;
+        if ((extname(source) === ".sh") !== (extname(bins[name]) === ".sh")) continue;
+        add(name, source);
+      }
     }
-    if (matches.length > 1) {
-      throw new Error(
-        [
-          `Package bin source collision for "${name}".`,
-          ...matches.map((match) => `  - ${match}`),
-          "",
-          "Each package bin must resolve to exactly one source file.",
-          'Narrow packageBin({ entries: { pattern: "..." } }) to the directory containing executable entry points.',
-          'For example: entries: { pattern: "src/cli/**/*.ts" }',
-        ].join("\n"),
-      );
+  } else {
+    const mappings = typeof input === "string" || Array.isArray(input)
+      ? (typeof input === "string" ? [input] : input).map(
+          (source) => [basename(source, extname(source)), source] as const,
+        )
+      : Object.entries(input);
+    for (const [name, source] of mappings) {
+      if (!Object.hasOwn(bins, name))
+        throw new Error(`Input "${name}" is not declared in package.json#bin`);
+      const path = resolve(root, source);
+      if (!withinRoot(root, path))
+        throw new Error(`Source path escapes package root: ${source}`);
+      if (!(await stat(path).catch(() => null))?.isFile())
+        throw new Error(`CLI source not found: ${source}`);
+      add(name, path);
     }
-    entries.set(name, matches[0]);
   }
   return Object.fromEntries(entries);
 }
@@ -178,7 +128,7 @@ export async function validatePackageBins(
 
 export function standaloneCliBuilds(
   entries: Record<string, string>,
-  options: Omit<PackageBinOptions, "entries" | "emptyOutDir"> = {},
+  options: Omit<PackageBinOptions, "input" | "emptyOutDir"> = {},
   root = process.cwd(),
   bins?: PackageBins,
 ): StandaloneCliBuild[] {
@@ -298,11 +248,10 @@ export function packageBin(
       const root = resolvedConfig.root;
       const bins = await readManagedPackageBins(root);
       if (!Object.keys(bins).length)
-        throw new Error("No managed package bins were found");
+        throw new Error("package.json#bin must declare at least one executable");
 
       const owners = new Map<string, number>();
       const destinations = new Map<string, { source: string; group: number }>();
-      const explicitOwners = new Map<string, number>();
       const cleanup = new Set<string>();
       const plans: Array<{
         options: PackageBinOptions;
@@ -311,38 +260,22 @@ export function packageBin(
         builds: StandaloneCliBuild[];
       }> = [];
       for (const [index, options] of configurations.entries()) {
-        for (const name of Object.keys(options.sources ?? {})) {
-          if (explicitOwners.has(name))
-            throw new Error(`Package bin "${name}" has multiple explicit configurations`);
-          explicitOwners.set(name, index);
-        }
-      }
-      for (const [index, options] of configurations.entries()) {
         const outputRoot = options.outDir
           ? destinationFor(root, options.outDir)
           : undefined;
         if (options.emptyOutDir && !outputRoot)
           throw new Error("emptyOutDir requires an explicit outDir");
         const scopedBins = Object.fromEntries(
-          Object.entries(bins).filter(([name, destination]) => {
-            if (explicitOwners.has(name) && explicitOwners.get(name) !== index)
-              return false;
+          Object.entries(bins).filter(([, destination]) => {
             if (!outputRoot || configurations.length === 1) return true;
             const path = destinationFor(root, destination);
             return path !== outputRoot && withinRoot(outputRoot, path);
           }),
         );
-        const entryOptions = options.entries ?? [
-          { pattern: "src/**/*.ts" },
-          { pattern: "src/cli/**/*.sh" },
-        ];
-        const entries = await resolveCliEntries(
-          entryOptions,
+        const entries = await resolvePackageBinInput(
+          options.input,
           root,
-          scopedBins,
-          null,
-          options.sources ?? {},
-          true,
+          options.input === undefined ? scopedBins : bins,
         );
         const groupBins = Object.fromEntries(
           Object.keys(entries).map((name) => [name, bins[name]]),
@@ -352,9 +285,9 @@ export function packageBin(
             throw new Error(`Package bin "${name}" matches multiple configurations`);
           owners.set(name, index);
           const destination = destinationFor(root, bins[name]);
-          if (options.emptyOutDir && outputRoot &&
+          if (outputRoot && (options.emptyOutDir || configurations.length > 1) &&
               (destination === outputRoot || !withinRoot(outputRoot, destination)))
-            throw new Error(`Bin "${name}" is outside emptyOutDir target: ${bins[name]}`);
+            throw new Error(`Bin "${name}" is outside outDir target: ${bins[name]}`);
           if (resolve(source) === destination)
             throw new Error(`Package bin source and destination are identical: ${source}`);
           const previous = destinations.get(destination);

@@ -6,7 +6,7 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      sources: { "hello-cli": "src/main.ts" },
+      input: { "hello-cli": "src/main.ts" },
     }),
   ],
 });

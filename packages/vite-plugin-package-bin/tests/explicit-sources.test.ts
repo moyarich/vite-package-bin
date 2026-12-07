@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
-  discoverCliEntries,
+  resolvePackageBinInput,
   standaloneCliBuilds,
 } from "../src/packageBin.ts";
 
@@ -13,16 +13,10 @@ test("explicit mappings use command names rather than source basenames", async (
   try {
     await mkdir(join(root, "src/commands"), { recursive: true });
     await writeFile(join(root, "src/commands/main.ts"), "export {};");
-    const entries = await discoverCliEntries(
-      [],
+    const entries = await resolvePackageBinInput(
+      { "workflows-cli": "src/commands/main.ts" },
       root,
-      {
-        "workflows-cli": "./dist/bin/workflows-cli.mjs",
-      },
-      "./dist/bin/{name}.mjs",
-      {
-        "workflows-cli": "src/commands/main.ts",
-      },
+      { "workflows-cli": "./dist/bin/workflows-cli.mjs" },
     );
     assert.equal(entries["workflows-cli"], join(root, "src/commands/main.ts"));
     const builds = standaloneCliBuilds(entries, {}, root, {
@@ -34,9 +28,7 @@ test("explicit mappings use command names rather than source basenames", async (
     assert.equal(output.entryFileNames, "workflows-cli.mjs");
     await assert.rejects(
       () =>
-        discoverCliEntries([], root, { foo: "./bin/foo.mjs" }, undefined, {
-          bar: "src/commands/main.ts",
-        }),
+        resolvePackageBinInput({ bar: "src/commands/main.ts" }, root, { foo: "./bin/foo.mjs" }),
       /not declared/,
     );
   } finally {

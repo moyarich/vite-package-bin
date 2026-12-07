@@ -6,7 +6,7 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      sources: {
+      input: {
         toolkit: "src/commands/main.ts",
         "check-dist": "src/commands/check-dist.ts",
       },
