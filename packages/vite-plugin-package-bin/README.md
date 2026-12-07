@@ -149,6 +149,42 @@ packageBin({
 
 For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`. The template describes the source basename without its extension. Use `{name}` for the manifest command, with literal text before or after it (for example, `cli-{name}` or `{name}.command`). The default is `{name}`.
 
+
+## Standalone entry discovery
+
+Use `discoverEntries()` directly in native Vite configuration, without the
+`packageBin()` plugin:
+
+```ts
+import { defineConfig } from "vite";
+import { discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
+export default defineConfig({
+  build: {
+    ssr: true,
+    outDir: "dist/bin",
+    target: "node24",
+    rolldownOptions: {
+      input: discoverEntries("src/**/*-cli.ts", {
+        name: "[name]-cli",
+        manifest: "bin",
+      }),
+      output: { entryFileNames: "[name].mjs" },
+    },
+  },
+});
+```
+
+The synchronous utility returns a `Record<string, string>` of names to absolute
+source paths. Omit `manifest` for general entry discovery. Use an array of
+strings or rule objects for mixed naming conventions; the optional second
+argument supplies shared defaults (`root`, `name`, and `manifest`).
+`manifest: "bin"` filters by declared command names and requires all declared
+commands to be matched across manifest-enabled rules for the same root.
+Both `[name]` and `{name}` placeholders are supported. Duplicate names from
+different files are rejected. Discovery alone does not configure executable
+permissions, shebangs, independent bundles, or manifest output destinations.
+
 ## Configuration
 
 | Option        | Default                        | Purpose                                                                                      |

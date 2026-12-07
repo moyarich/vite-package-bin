@@ -6,6 +6,8 @@
 
 ### Added
 
+- Export `discoverEntries()` for native Vite entry discovery with optional package bin filtering and mixed naming conventions.
+
 - Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
 
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.
