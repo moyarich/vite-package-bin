@@ -137,17 +137,17 @@ packageBin({
 
 The default Node discovery pattern expects `./<outDir>/{name}.mjs`. Use explicit mappings for custom output names, extensions or paths. Ambiguous matches fail the build rather than silently selecting a source.
 
-For entry files named `<command>-cli.ts`, configure a source suffix instead of listing each source:
+For entry files named `<command>-cli.ts`, configure a basename removal rule instead of listing each source:
 
 ```ts
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  entries: { pattern: "src/**/*-cli.ts", suffix: "-cli" },
+  entries: { pattern: "src/**/*-cli.ts", remove: /-cli$/ },
 });
 ```
 
-For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`.
+For example, `src/release-cli.ts` matches the `release` command in `package.json#bin`. Use a string to remove every literal occurrence, or a regular expression to control which occurrences are removed (including prefixes and text in the middle).
 
 ## Configuration
 

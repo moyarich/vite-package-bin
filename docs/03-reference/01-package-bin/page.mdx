@@ -14,7 +14,7 @@ Import `packageBin` from `@moyarich/vite-plugin-package-bin` and add it to `plug
 | `external`    | `Array<string \| RegExp>`              | `[]`; `node:` dependencies always externalized                             |
 | `validate`    | `boolean`                              | `true`                                                                     |
 
-`PackageBinEntry` has `pattern: string` and optional `bin?: string` and `suffix?: string`; `{name}` in the template is replaced by the source basename after removing the configured suffix. For example, `suffix: "-cli"` maps `release-cli.ts` to `release`.
+`PackageBinEntry` has `pattern: string` and optional `bin?: string` and `remove?: string \| RegExp`; `{name}` in the template is replaced by the source basename after applying the removal rule. A string removes all literal occurrences; a regular expression removes matches according to its flags. For example, `remove: /-cli$/` maps `release-cli.ts` to `release`.
 
 ### Exports
 

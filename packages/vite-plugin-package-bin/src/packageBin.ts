@@ -23,8 +23,8 @@ import { build } from "vite";
 export interface PackageBinEntry {
   pattern: string;
   bin?: string;
-  /** Source basename suffix to remove when resolving command names. */
-  suffix?: string;
+  /** Text or regular expression to remove from the source basename. */
+  remove?: string | RegExp;
 }
 
 export interface PackageBinOptions {
@@ -105,9 +105,12 @@ export async function discoverCliEntries(
   for (const entryRule of entryRules) {
     for await (const entry of glob(entryRule.pattern, { cwd: root })) {
       const stem = basename(entry).replace(/\.[^.]+$/, "");
-      const suffix = entryRule.suffix ?? "";
-      if (suffix && !stem.endsWith(suffix)) continue;
-      const name = suffix ? stem.slice(0, -suffix.length) : stem;
+      const name =
+        entryRule.remove === undefined
+          ? stem
+          : typeof entryRule.remove === "string"
+            ? stem.replaceAll(entryRule.remove, "")
+            : stem.replace(entryRule.remove, "");
       const expectedBin = entryRule.bin.replaceAll("{name}", name);
       if (
         !name ||
