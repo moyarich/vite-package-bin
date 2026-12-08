@@ -21,12 +21,7 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   stat: async () => ({ isFile: () => true }),
 }));
 
-vi.mock("vite", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("vite")>()),
-  build,
-}));
-
-import type { ResolvedConfig } from "vite";
+import type { UserConfig, ViteBuilder } from "vite";
 import { packageBin } from "../../src/packageBin.ts";
 
 const test = baseTest
@@ -60,12 +55,13 @@ const test = baseTest
     void mocks;
     return async function(options: Parameters<typeof packageBin>[0]) {
       const plugin = packageBin(options);
-      const resolved = typeof plugin.configResolved === "function"
-        ? plugin.configResolved : plugin.configResolved?.handler;
-      await resolved?.call({} as never, { root: "/repo", logLevel: "silent" } as ResolvedConfig);
-      const start = typeof plugin.buildStart === "function"
-        ? plugin.buildStart : plugin.buildStart?.handler;
-      await start?.call({} as never, {} as never);
+      const configure = typeof plugin.config === "function"
+        ? plugin.config : plugin.config?.handler;
+      const config = await configure?.call({} as never, { root: "/repo" }, { command: "build", mode: "production" }) as UserConfig;
+      await config.builder!.buildApp!({
+        environments: config.environments,
+        build: mocks.build,
+      } as unknown as ViteBuilder);
     };
   })
   .extend("expectedManifest", ({ mocks }) => {
@@ -77,30 +73,12 @@ const test = baseTest
     };
   });
 
-test("builds Node package bins and copies shell package bins", async ({ mocks: { build, chmod, copyFile, mkdir, rm } }) => {
-  const plugin = packageBin({ outDir: "dist/bin", emptyOutDir: true, builds: [{
-    input: ["src/release.ts", "src/cli/install.sh"],
-    validate: false,
-  }] });
-  const configResolved =
-    typeof plugin.configResolved === "function"
-      ? plugin.configResolved
-      : plugin.configResolved?.handler;
-  expect(configResolved).toBeTypeOf("function");
-  await configResolved?.call(
-    {} as never,
-    {
-      root: "/repo",
-      logLevel: "silent",
-    } as ResolvedConfig,
-  );
-
-  const buildStart =
-    typeof plugin.buildStart === "function"
-      ? plugin.buildStart
-      : plugin.buildStart?.handler;
-  expect(buildStart).toBeTypeOf("function");
-  await buildStart?.call({} as never, {} as never);
+test("builds Node package bins and copies shell package bins", async ({ mocks: { build, chmod, copyFile, mkdir, rm }, runPlugin }) => {
+  await runPlugin({
+    outDir: "dist/bin",
+    emptyOutDir: true,
+    builds: [{ input: ["src/release.ts", "src/cli/install.sh"], validate: false }],
+  });
 
   expect(rm).toHaveBeenCalledWith("/repo/dist/bin", {
     recursive: true,
@@ -109,7 +87,6 @@ test("builds Node package bins and copies shell package bins", async ({ mocks: {
   expect(build).toHaveBeenCalledTimes(1);
   expect(build).toHaveBeenCalledWith(
     expect.objectContaining({
-      logLevel: "silent",
       build: expect.objectContaining({ outDir: "/repo/dist/bin" }),
     }),
   );
