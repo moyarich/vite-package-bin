@@ -74,4 +74,4 @@ jobs:
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}
-      package-owner-token: ${{ secrets._NPM_TOKEN }}
+      package-owner-token: ${{ secrets._GITHUB_TOKEN || secrets._WORKFLOW_TOKEN }}
