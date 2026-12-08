@@ -109,3 +109,15 @@ Manifest destinations remain authoritative, and the plugin never rewrites the ma
 ## Manifest diagnostics
 
 The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the shared `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
+
+## Vite plugin lifecycle
+
+Each Node executable is built in a native Vite build environment. Vite manages
+configuration inheritance and plugin hooks for each environment. All environments
+share the package output boundary; cleanup runs once before building. Hooks such
+as `transform`, `generateBundle`, and `writeBundle` run for each environment,
+not once for the entire application. Plugins must support the environment lifecycle.
+
+Use `vite build` with the configured app builder (or `vite build --app`). For
+programmatic builds, use Vite's `createBuilder()` followed by `builder.buildApp()`.
+The single-environment `build()` API is not an app build.

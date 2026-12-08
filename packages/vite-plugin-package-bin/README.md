@@ -253,3 +253,15 @@ The plugin prints one copyable expected `package.json#bin` JSON object before bu
 ## License
 
 [MIT](LICENSE)
+
+## Vite plugin lifecycle
+
+Each Node executable is built in a native Vite build environment. Vite manages
+configuration inheritance and plugin hooks for each environment. All environments
+share the package output boundary; cleanup runs once before building. Hooks such
+as `transform`, `generateBundle`, and `writeBundle` run for each environment,
+not once for the entire application. Plugins must support the environment lifecycle.
+
+Use `vite build` with the configured app builder (or `vite build --app`). For
+programmatic builds, use Vite's `createBuilder()` followed by `builder.buildApp()`.
+The single-environment `build()` API is not an app build.
