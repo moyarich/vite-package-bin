@@ -24,4 +24,3 @@
 ### Requirements
 
 - Node.js 22.12.0 or newer and Vite 8.3.1 or newer.
-- Generated executables target Node.js 24 by default, with configurable targets for compatible runtimes.
