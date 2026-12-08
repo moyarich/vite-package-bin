@@ -1,30 +1,123 @@
 # API reference: `packageBin`
 
-Import `packageBin` from `@moyarich/vite-plugin-package-bin` and add it to `plugins` in `vite.config.ts`. Its configuration type is `PackageBinOptions`.
+```ts
+interface PackageBinOptions {
+  outDir?: string;
+  emptyOutDir?: boolean;
+  builds: PackageBinBuildOptions[];
+}
 
-| Option        | Type                                   | Default / behavior                                                         |
-| ------------- | -------------------------------------- | -------------------------------------------------------------------------- |
-| `entries`     | `PackageBinEntry \| PackageBinEntry[]` | `src/**/*.ts` and `src/cli/**/*.sh`                                        |
-| `sources`     | `Record<string, string>`               | Explicit command-name → source-path mappings; otherwise basename discovery |
-| `emptyOutDir` | `boolean`                              | Required                                                                   |
-| `outDir`      | `string`                               | `bin`                                                                      |
-| `target`      | `string`                               | `node24`                                                                   |
-| `sourcemap`   | `boolean`                              | `false`                                                                    |
-| `minify`      | `boolean`                              | `false`                                                                    |
-| `external`    | `Array<string \| RegExp>`              | `[]`; `node:` dependencies always externalized                             |
-| `validate`    | `boolean`                              | `true`                                                                     |
+interface PackageBinBuildOptions {
+  input: string | string[] | Record<string, string>;
+  target?: string;
+  sourcemap?: boolean;
+  minify?: boolean;
+  external?: Array<string | RegExp>;
+  validate?: boolean;
+}
 
-`PackageBinEntry` has `pattern: string` and optional `bin?: string`; `{name}` in the template is replaced by the source basename.
+interface EntryOptions {
+  pattern: string;
+  name?: string | RegExp;
+  root?: string;
+}
+```
 
-### Exports
+| Option | Default / behavior |
+| --- | --- |
+| `builds` | Required nonempty array of build configurations. |
+| `input` | Required source path, path array, or named input map. |
+| `outDir` | Optional scope and cleanup boundary; manifest determines actual destinations. |
+| `emptyOutDir` | `false`; requires explicit output directory when enabled. |
+| `target` | `node24` |
+| `sourcemap` | `false` |
+| `minify` | `false` |
+| `external` | `[]`; dependencies beginning with `node:` are always externalized. |
+| `validate` | `true`; checks generated executables, not input/manifest validation. |
 
-- `packageBin(options)` — Vite plugin coordinating builds and copying shell bins.
-- `readManagedPackageBins(root?)` — read and normalize manifest `bin` declarations.
-- `discoverCliEntries(entries?, root?, bins?, defaultBinPattern?, sources?)` — resolve entry paths.
-- `standaloneCliBuilds(entries, options?, root?, bins?)` — produce one Vite config for each Node command.
-- `copyShellCliEntries(entries, bins, root?)` — copy and chmod shell executables.
-- `validatePackageBins(bins, root?)` — check existence, executable bit, and shebang.
+### Public exports
 
-Node output extensions: `.js`, `.mjs`, `.cjs`. Shell outputs: `.sh`. Each destination must be within the package root, and all destinations must be inside `outDir` when `emptyOutDir` is enabled.
+- `packageBin(options: PackageBinOptions): Plugin`
+- `discoverEntries(options: EntryOptions | EntryOptions[]): Record<string, string>`
+- Types: `PackageBinOptions`, `PackageBinBuildOptions`, and `EntryOptions`.
 
-Each Node CLI is bundled independently; shared chunks are not supported for package-bin builds.
+The plugin requires a nonempty `package.json#bin` declaration and never modifies
+it. Node outputs support `.js`, `.mjs`, and `.cjs`; shell outputs use
+`.sh`. Destinations must be within the package root. Each Node CLI is bundled
+independently.
+
+## Standalone entry discovery
+
+```ts
+import { defineConfig } from "vite";
+import { discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
+export default defineConfig({
+  build: {
+    ssr: true,
+    outDir: "dist/bin",
+    target: "node24",
+    rolldownOptions: {
+      input: discoverEntries({
+        pattern: "src/**/*-cli.ts",
+        name: "*-cli",
+      }),
+      output: { entryFileNames: "[name].mjs" },
+    },
+  },
+});
+```
+
+The synchronous utility accepts one rule or an array of rules and returns a
+name-to-absolute-source-path map. Each rule has `pattern`, optional `name` (glob or regular expression), and optional `root` (default
+current working directory). The name pattern matches the source basename without
+its extension and must produce exactly one capture group on a match. Omit it to
+use the full basename. For example, `"*-cli"` and `/^(?<name>.+)-cli$/` both
+extract `john` from `john-cli.ts`. Nonmatching files are skipped. Duplicate
+names from different files are rejected. The utility never reads the package
+manifest and does not enforce executable requirements.
+
+## Multiple build configurations
+
+```ts
+packageBin({
+  outDir: "dist/bin",
+  emptyOutDir: true,
+  builds: [
+    {
+      input: discoverEntries({
+        pattern: "src/cli/**/*-cli.ts",
+        name: "*-cli",
+      }),
+      external: ["commander"],
+    },
+    {
+      input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
+    },
+  ],
+});
+```
+
+The required `builds` array contains independent input and bundling settings.
+The shared `outDir` scopes all manifest destinations. With `emptyOutDir: true`,
+the plugin validates all assignments and cleans that directory exactly once,
+before any build starts. Every manifest command must be assigned exactly once.
+Cleanup defaults to false and requires an explicit `outDir` when enabled.
+Manifest destinations remain authoritative, and the plugin never rewrites the manifest.
+
+
+## Manifest diagnostics
+
+The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the shared `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
+
+## Vite plugin lifecycle
+
+Each Node executable is built in a native Vite build environment. Vite manages
+configuration inheritance and plugin hooks for each environment. All environments
+share the package output boundary; cleanup runs once before building. Hooks such
+as `transform`, `generateBundle`, and `writeBundle` run for each environment,
+not once for the entire application. Plugins must support the environment lifecycle.
+
+Use `vite build` with the configured app builder (or `vite build --app`). For
+programmatic builds, use Vite's `createBuilder()` followed by `builder.buildApp()`.
+The single-environment `build()` API is not an app build.

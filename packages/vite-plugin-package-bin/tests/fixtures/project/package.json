@@ -1,0 +1,12 @@
+{
+  "name": "@example/public-api-cli",
+  "version": "1.0.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "release": "./dist/bin/release.mjs",
+    "inspect": "./dist/tools/inspect.cjs"
+  }
+}

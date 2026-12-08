@@ -19,5 +19,18 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./packages/vite-plugin-package-bin/src/index.ts",
+      "import": "./packages/vite-plugin-package-bin/dist/index.mjs"
+    }
+  },
+  "files": [
+    "packages/vite-plugin-package-bin/dist",
+    "packages/vite-plugin-package-bin/src"
+  ],
+  "peerDependencies": {
+    "vite": ">=8.3.1"
+  }
 }

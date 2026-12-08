@@ -1,7 +1,6 @@
 import {
   chmod,
   copyFile,
-  glob,
   mkdir,
   readFile,
   rm,
@@ -17,20 +16,14 @@ import {
   sep,
 } from "node:path";
 
-import type { InlineConfig, Plugin, ResolvedConfig } from "vite";
-import { build } from "vite";
+import type { EnvironmentOptions, InlineConfig, Plugin, ViteBuilder } from "vite";
+import {
+  normalizePackageBins,
+  type PackageBins,
+} from "./discovery.ts";
 
-export interface PackageBinEntry {
-  pattern: string;
-  bin?: string;
-}
-
-export interface PackageBinOptions {
-  entries?: PackageBinEntry | PackageBinEntry[];
-  /** Exact source paths indexed by package.json bin command name. */
-  sources?: Record<string, string>;
-  emptyOutDir: boolean;
-  outDir?: string;
+export interface PackageBinBuildOptions {
+  input: string | string[] | Record<string, string>;
   target?: string;
   sourcemap?: boolean;
   minify?: boolean;
@@ -39,97 +32,102 @@ export interface PackageBinOptions {
   validate?: boolean;
 }
 
+export interface PackageBinOptions {
+  /** Shared output directory; manifest destinations must be within it when set. */
+  outDir?: string;
+  /** Clean the shared directory once before any build (default: false). */
+  emptyOutDir?: boolean;
+  builds: PackageBinBuildOptions[];
+}
+
 export interface StandaloneCliBuild {
   name: string;
   config: InlineConfig;
 }
 
-type PackageBins = Record<string, string>;
-
 const managedBinExtensions = new Set([".js", ".mjs", ".cjs", ".sh"]);
-
-const defaultEntries: PackageBinEntry[] = [
-  { pattern: "src/**/*.ts" },
-  { pattern: "src/cli/**/*.sh", bin: "./bin/{name}.sh" },
-];
 
 export async function readManagedPackageBins(
   root: string,
 ): Promise<PackageBins> {
-  const pkg = JSON.parse(
-    await readFile(resolve(root, "package.json"), "utf8"),
-  ) as {
-    name?: string;
-    bin?: string | PackageBins;
-  };
-  if (!pkg.bin) return {};
-  if (typeof pkg.bin === "string") {
-    const name = pkg.name?.split("/").at(-1);
-    if (!name)
-      throw new Error("package.json#name is required for a string bin");
-    return { [name]: pkg.bin };
-  }
-  return Object.fromEntries(
-    Object.entries(pkg.bin).sort(([a], [b]) => a.localeCompare(b)),
+  return normalizePackageBins(
+    JSON.parse(await readFile(resolve(root, "package.json"), "utf8")) as
+      Parameters<typeof normalizePackageBins>[0],
   );
 }
 
-export async function discoverCliEntries(
-  entryOptions: PackageBinOptions["entries"] = defaultEntries,
-  root = process.cwd(),
-  bins?: PackageBins,
-  defaultBinPattern = "./bin/{name}.mjs",
-  sources: Record<string, string> = {},
+function inputMappings(input: PackageBinBuildOptions["input"]) {
+  if (input == null)
+    throw new Error("packageBin requires an explicit input");
+  return typeof input === "string" || Array.isArray(input)
+    ? (typeof input === "string" ? [input] : input).map(
+        (source) => [basename(source, extname(source)), source] as const,
+      )
+    : Object.entries(input);
+}
+
+/** Preserve valid manifest destinations; suggest defaults for missing or invalid ones. */
+function expectedPackageBins(
+  options: PackageBinOptions,
+  bins: PackageBins,
+  root: string,
+): PackageBins {
+  const expected = new Map<string, string>();
+  for (const configuration of options.builds) {
+    const outputRoot = resolve(root, options.outDir ?? "bin");
+    for (const [name, source] of inputMappings(configuration.input)) {
+      if (expected.has(name)) continue;
+      const shell = extname(source) === ".sh";
+      const declared = Object.hasOwn(bins, name) ? bins[name] : undefined;
+      const destination = typeof declared === "string" ? resolve(root, declared) : undefined;
+      const scoped = options.outDir;
+      const valid = destination && destination !== resolve(root) &&
+        withinRoot(root, destination) && destination !== resolve(root, source) &&
+        (shell ? extname(destination) === ".sh" : [".js", ".mjs", ".cjs"].includes(extname(destination))) &&
+        (!scoped || (destination !== outputRoot && withinRoot(outputRoot, destination)));
+      const suggestion = resolve(outputRoot, name + (shell ? ".sh" : ".mjs"));
+      expected.set(name, valid ? declared! : "./" + relative(root, suggestion).split(sep).join("/"));
+    }
+  }
+  return Object.fromEntries([...expected].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function printExpectedPackageBins(
+  options: PackageBinOptions,
+  bins: PackageBins,
+  root: string,
+): void {
+  console.info(
+    "[vite-plugin-package-bin] Expected package.json#bin (suggested paths for missing or invalid declarations):\n" +
+      JSON.stringify({ bin: expectedPackageBins(options, bins, root) }, null, 2),
+  );
+}
+
+/** Resolve explicit native Vite inputs against the package manifest. */
+export async function resolvePackageBinInput(
+  input: PackageBinBuildOptions["input"],
+  root: string,
+  bins: PackageBins,
 ): Promise<Record<string, string>> {
-  const entryRules = (
-    Array.isArray(entryOptions) ? entryOptions : [entryOptions]
-  ).map((entry) => ({ bin: defaultBinPattern, ...entry }));
-  const managedBins = bins ?? (await readManagedPackageBins(root));
-  const candidates = new Map<string, string[]>();
-  for (const [name, source] of Object.entries(sources)) {
-    if (!(name in managedBins)) {
-      throw new Error(
-        `Source mapping "${name}" is not declared in package.json#bin`,
-      );
-    }
-    const sourcePath = resolve(root, source);
-    if (!withinRoot(root, sourcePath))
+  const entries = new Map<string, string>();
+  function add(name: string, source: string) {
+    const previous = entries.get(name);
+    if (previous && previous !== source)
+      throw new Error(`Package bin source collision for "${name}": ${previous}, ${source}. Narrow discovery with discoverEntries({ pattern: "src/cli/**/*.ts" }).`);
+    entries.set(name, source);
+  }
+  const mappings = inputMappings(input);
+  for (const [name, source] of mappings) {
+    if (!Object.hasOwn(bins, name))
+      throw new Error(`Input "${name}" is not declared in package.json#bin`);
+    const path = resolve(root, source);
+    if (!withinRoot(root, path))
       throw new Error(`Source path escapes package root: ${source}`);
-    if (!(await stat(sourcePath).catch(() => null))?.isFile()) {
+    if (!(await stat(path).catch(() => null))?.isFile())
       throw new Error(`CLI source not found: ${source}`);
-    }
-    candidates.set(name, [sourcePath]);
+    add(name, path);
   }
-  for (const entryRule of entryRules) {
-    for await (const entry of glob(entryRule.pattern, { cwd: root })) {
-      const name = basename(entry).replace(/\.[^.]+$/, "");
-      const expectedBin = entryRule.bin.replaceAll("{name}", name);
-      if (name in sources || managedBins[name] !== expectedBin) continue;
-      const matches = candidates.get(name) ?? [];
-      matches.push(resolve(root, entry));
-      candidates.set(name, matches);
-    }
-  }
-  const entries: Record<string, string> = {};
-  for (const name of Object.keys(managedBins)) {
-    const matches = [...new Set(candidates.get(name) ?? [])];
-    if (matches.length === 0)
-      throw new Error(`No source entry matched package bin "${name}"`);
-    if (matches.length > 1) {
-      throw new Error(
-        [
-          `Package bin source collision for "${name}".`,
-          ...matches.map((match) => `  - ${match}`),
-          "",
-          "Each package bin must resolve to exactly one source file.",
-          'Narrow packageBin({ entries: { pattern: "..." } }) to the directory containing executable entry points.',
-          'For example: entries: { pattern: "src/cli/**/*.ts" }',
-        ].join("\n"),
-      );
-    }
-    entries[name] = matches[0];
-  }
-  return entries;
+  return Object.fromEntries(entries);
 }
 
 function withinRoot(root: string, path: string): boolean {
@@ -166,7 +164,7 @@ export async function validatePackageBins(
 
 export function standaloneCliBuilds(
   entries: Record<string, string>,
-  options: Omit<PackageBinOptions, "entries" | "emptyOutDir"> = {},
+  options: Omit<PackageBinBuildOptions, "input"> & { outDir?: string } = {},
   root = process.cwd(),
   bins?: PackageBins,
 ): StandaloneCliBuild[] {
@@ -204,10 +202,10 @@ export function standaloneCliBuilds(
             formats: [extname(output) === ".cjs" ? "cjs" : "es"],
             fileName: () => basename(output),
           },
-          rollupOptions: {
+          rolldownOptions: {
             external: [/^node:/, ...external],
             output: {
-              async banner() {
+              async postBanner() {
                 const source = await readFile(entry, "utf8");
                 return source.startsWith("#!") ? "" : "#!/usr/bin/env node";
               },
@@ -245,26 +243,178 @@ export async function copyShellCliEntries(
  * copies shell package bins as executable scripts.
  */
 export function packageBin(options: PackageBinOptions): Plugin {
+  const configurations = options?.builds;
+  if (!Array.isArray(configurations) || !configurations.length)
+    throw new Error("packageBin requires at least one build in builds");
+  if (configurations.some((configuration) => configuration?.input == null))
+    throw new Error("packageBin requires an explicit input in every configuration");
+
   const virtualEntry = "\0vite-plugin-package-bin";
-  let resolvedConfig: ResolvedConfig;
   return {
     name: "vite-plugin-package-bin",
     enforce: "pre",
-    config() {
-      return {
-        build: {
-          write: false,
-          emptyOutDir: false,
-          rollupOptions: {
-            input: virtualEntry,
-            onwarn(warning, warn) {
-              if (
-                warning.code === "EMPTY_BUNDLE" &&
-                warning.message.includes("vite-plugin-package-bin")
-              )
-                return;
-              warn(warning);
+    apply: "build",
+    async config(config) {
+      const root = resolve(config.root ?? process.cwd());
+      let bins: PackageBins;
+      try {
+        bins = await readManagedPackageBins(root);
+      } catch (error) {
+        printExpectedPackageBins(options, {}, root);
+        throw error;
+      }
+      printExpectedPackageBins(options, bins, root);
+      if (!Object.keys(bins).length)
+        throw new Error("package.json#bin must declare at least one executable");
+
+      const owners = new Map<string, number>();
+      const destinations = new Map<string, { source: string; group: number }>();
+      const outputRoot = options.outDir
+        ? destinationFor(root, options.outDir)
+        : undefined;
+      if (options.emptyOutDir && !outputRoot)
+        throw new Error("emptyOutDir requires an explicit outDir");
+      const plans: Array<{
+        options: PackageBinBuildOptions;
+        bins: PackageBins;
+        shellEntries: Record<string, string>;
+        builds: StandaloneCliBuild[];
+      }> = [];
+      for (const [index, configuration] of configurations.entries()) {
+        const entries = await resolvePackageBinInput(configuration.input, root, bins);
+        const groupBins = Object.fromEntries(
+          Object.keys(entries).map((name) => [name, bins[name]]),
+        );
+        for (const [name, source] of Object.entries(entries)) {
+          if (owners.has(name))
+            throw new Error(`Package bin "${name}" matches multiple configurations`);
+          owners.set(name, index);
+          const destination = destinationFor(root, bins[name]);
+          if (outputRoot &&
+              (destination === outputRoot || !withinRoot(outputRoot, destination)))
+            throw new Error(`Bin "${name}" is outside outDir target: ${bins[name]}`);
+          if (resolve(source) === destination)
+            throw new Error(`Package bin source and destination are identical: ${source}`);
+          const previous = destinations.get(destination);
+          if (previous && (previous.source !== source || previous.group !== index))
+            throw new Error(`Conflicting package bins targeting ${bins[name]}`);
+          destinations.set(destination, { source, group: index });
+        }
+        const shellEntries = Object.fromEntries(
+          Object.entries(entries).filter(([, entry]) => extname(entry) === ".sh"),
+        );
+        const nodeEntries = Object.fromEntries(
+          Object.entries(entries).filter(([, entry]) => extname(entry) !== ".sh"),
+        );
+        for (const name of Object.keys(shellEntries)) {
+          if (extname(groupBins[name]) !== ".sh")
+            throw new Error(`Shell CLI "${name}" needs a .sh bin destination`);
+        }
+        plans.push({
+          options: configuration,
+          bins: groupBins,
+          shellEntries,
+          builds: standaloneCliBuilds(nodeEntries, configuration, root, groupBins),
+        });
+      }
+      for (const name of Object.keys(bins)) {
+        if (!owners.has(name))
+          throw new Error(`No source entry matched package bin "${name}"`);
+      }
+
+      if (options.emptyOutDir && outputRoot) {
+        for (const { source } of destinations.values()) {
+          if (withinRoot(outputRoot, source))
+            throw new Error(`Cleanup would remove CLI source: ${source}`);
+        }
+      }
+
+      // Use a common output directory so every environment has the same
+      // package-level asset boundary. Manifest paths remain authoritative.
+      let sharedOutDir = outputRoot ?? dirname(destinations.keys().next().value!);
+      for (const destination of destinations.keys()) {
+        while (!withinRoot(sharedOutDir, destination))
+          sharedOutDir = dirname(sharedOutDir);
+      }
+
+      const environments: Record<string, EnvironmentOptions> = {};
+      const configuredEnvironments = Object.keys(config.environments ?? {});
+      const occupied = new Set(configuredEnvironments);
+      function nextEnvironment() {
+        if (!occupied.has("client")) {
+          occupied.add("client");
+          return "client";
+        }
+        let index = 1;
+        while (occupied.has(`packageBin${index}`)) index++;
+        const name = `packageBin${index}`;
+        occupied.add(name);
+        return name;
+      }
+      const jobs: Array<{ environment: string; destination: string }> = [];
+      const seen = new Set<string>();
+      for (const plan of plans) {
+        for (const { name, config: cli } of plan.builds) {
+          const destination = destinationFor(root, plan.bins[name]);
+          if (seen.has(destination)) continue;
+          seen.add(destination);
+          const environment = nextEnvironment();
+          const build = cli.build!;
+          const output = build.rolldownOptions!.output;
+          if (!output || Array.isArray(output))
+            throw new Error("Expected one executable output");
+          const filename = relative(sharedOutDir, destination).split(sep).join("/");
+          environments[environment] = {
+            consumer: "server",
+            resolve: { noExternal: true },
+            build: {
+              ...build,
+              outDir: sharedOutDir,
+              emptyOutDir: false,
+              emitAssets: true,
+              rolldownOptions: {
+                ...build.rolldownOptions,
+                output: { ...output, entryFileNames: filename },
+              },
             },
+          };
+          jobs.push({ environment, destination });
+        }
+      }
+      const shellOnly = jobs.length === 0;
+      if (shellOnly && !configuredEnvironments.length) {
+        environments.client = {
+          consumer: "server",
+          build: {
+            outDir: sharedOutDir,
+            emptyOutDir: false,
+            rolldownOptions: { input: virtualEntry },
+          },
+        };
+      }
+
+      return {
+        build: { outDir: sharedOutDir, emptyOutDir: false },
+        environments,
+        builder: {
+          sharedConfigBuild: true,
+          async buildApp(builder: ViteBuilder) {
+            if (options.emptyOutDir && outputRoot)
+              await rm(outputRoot, { recursive: true, force: true });
+            for (const plan of plans)
+              await copyShellCliEntries(plan.shellEntries, plan.bins, root);
+            for (const name of configuredEnvironments)
+              await builder.build(builder.environments[name]);
+            for (const { environment, destination } of jobs) {
+              await builder.build(builder.environments[environment]);
+              await chmod(destination, 0o755);
+            }
+            if (shellOnly && !configuredEnvironments.length)
+              await builder.build(builder.environments.client);
+            for (const plan of plans) {
+              if (plan.options.validate !== false)
+                await validatePackageBins(plan.bins, root);
+            }
           },
         },
       };
@@ -275,76 +425,11 @@ export function packageBin(options: PackageBinOptions): Plugin {
     load(id) {
       if (id === virtualEntry) return "export {}";
     },
-    configResolved(config) {
-      resolvedConfig = config;
-    },
-    async buildStart() {
-      const root = resolvedConfig.root;
-      const bins = await readManagedPackageBins(root);
-      const outDir = options.outDir ?? "bin";
-      const entryOptions = options.entries ?? [
-        { pattern: "src/**/*.ts", bin: `./${outDir}/{name}.mjs` },
-        { pattern: "src/cli/**/*.sh", bin: `./${outDir}/{name}.sh` },
-      ];
-      const entries = await discoverCliEntries(
-        entryOptions,
-        root,
-        bins,
-        `./${outDir}/{name}.mjs`,
-        options.sources,
-      );
-      if (Object.keys(entries).length === 0)
-        throw new Error("No managed package bins were found");
-      if (options.emptyOutDir) {
-        const outputRoot = destinationFor(root, outDir);
-        for (const [name, destination] of Object.entries(bins)) {
-          const path = destinationFor(root, destination);
-          if (path !== outputRoot && !path.startsWith(`${outputRoot}${sep}`)) {
-            throw new Error(
-              `Bin "${name}" is outside emptyOutDir target: ${destination}`,
-            );
-          }
-        }
-        await rm(outputRoot, { recursive: true, force: true });
-      }
-      const shellEntries = Object.fromEntries(
-        Object.entries(entries).filter(([, entry]) => extname(entry) === ".sh"),
-      );
-      const nodeEntries = Object.fromEntries(
-        Object.entries(entries).filter(([, entry]) => extname(entry) !== ".sh"),
-      );
-      const {
-        entries: _entries,
-        sources: _sources,
-        validate: _validate,
-        emptyOutDir: _emptyOutDir,
-        ...buildOptions
-      } = options;
-      const builtDestinations = new Map<string, string>();
-      for (const { name, config } of standaloneCliBuilds(
-        nodeEntries,
-        buildOptions,
-        root,
-        bins,
-      )) {
-        const destination = destinationFor(root, bins[name]);
-        const previousSource = builtDestinations.get(destination);
-        if (previousSource) {
-          if (previousSource !== nodeEntries[name])
-            throw new Error(
-              `Package bins targeting ${bins[name]} have different source files`,
-            );
-          continue;
-        }
-        await build({ ...config, logLevel: resolvedConfig.logLevel });
-        await chmod(destination, 0o755);
-        builtDestinations.set(destination, nodeEntries[name]);
-      }
-      await copyShellCliEntries(shellEntries, bins, root);
-      if (options.validate !== false) await validatePackageBins(bins, root);
-    },
     generateBundle(_outputOptions, bundle) {
-      for (const fileName of Object.keys(bundle)) delete bundle[fileName];
+      for (const [name, item] of Object.entries(bundle)) {
+        if (item.type === "chunk" && item.facadeModuleId === virtualEntry)
+          delete bundle[name];
+      }
     },
   };
 }
