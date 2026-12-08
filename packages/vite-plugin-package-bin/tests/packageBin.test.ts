@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const { build, chmod, copyFile, mkdir, readFile, rm } = vi.hoisted(
   () => ({
@@ -31,6 +31,7 @@ import { packageBin } from "../src/packageBin.ts";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(console, "info").mockImplementation(() => {});
   readFile.mockImplementation(async (path: unknown) => {
     const value = String(path);
     if (value.endsWith("package.json")) {
@@ -51,6 +52,8 @@ beforeEach(() => {
   mkdir.mockResolvedValue(undefined);
   rm.mockResolvedValue(undefined);
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 test("builds Node package bins and copies shell package bins", async () => {
   const plugin = packageBin({
@@ -202,4 +205,52 @@ test("accepts native path arrays and basename-derived names", async () => {
   await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
   expect(build).toHaveBeenCalledTimes(1);
   expect(copyFile).toHaveBeenCalledTimes(1);
+});
+
+function expectedManifest() {
+  const calls = vi.mocked(console.info).mock.calls;
+  expect(calls).toHaveLength(1);
+  const message = String(calls[0][0]);
+  return JSON.parse(message.slice(message.indexOf("\n") + 1));
+}
+
+test("prints expected manifest even on successful builds", async () => {
+  await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
+  expect(expectedManifest()).toEqual({ bin: {
+    install: "./dist/bin/install.sh",
+    release: "./dist/bin/release.mjs",
+  } });
+});
+
+test("prints combined manifest suggestions before out-of-sync failure", async () => {
+  readFile.mockResolvedValue(JSON.stringify({ bin: {
+    release: "./dist/bin/custom.cjs",
+    obsolete: "./bin/obsolete.mjs",
+  } }));
+  await expect(runPlugin([
+    { input: "src/release.ts", outDir: "dist/bin", emptyOutDir: true },
+    { input: "src/cli/install.sh", outDir: "scripts/bin", emptyOutDir: true },
+  ])).rejects.toThrow(/not declared/);
+  expect(expectedManifest()).toEqual({ bin: {
+    install: "./scripts/bin/install.sh",
+    release: "./dist/bin/custom.cjs",
+  } });
+  expect(rm).not.toHaveBeenCalled();
+});
+
+test("prints defaults when the manifest has no bin declaration", async () => {
+  readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
+  await expect(runPlugin({ input: ["src/release.ts", "src/cli/install.sh"] }))
+    .rejects.toThrow(/package.json#bin must declare/);
+  expect(expectedManifest()).toEqual({ bin: {
+    install: "./bin/install.sh",
+    release: "./bin/release.mjs",
+  } });
+});
+
+test("prints a corrected destination for an invalid extension", async () => {
+  readFile.mockResolvedValue(JSON.stringify({ bin: { release: "./dist/bin/release.txt" } }));
+  await expect(runPlugin({ input: "src/release.ts", outDir: "dist/bin" }))
+    .rejects.toThrow(/needs a/);
+  expect(expectedManifest()).toEqual({ bin: { release: "./dist/bin/release.mjs" } });
 });

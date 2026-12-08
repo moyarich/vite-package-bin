@@ -52,6 +52,53 @@ export async function readManagedPackageBins(
   );
 }
 
+function inputMappings(input: PackageBinOptions["input"]) {
+  if (input == null)
+    throw new Error("packageBin requires an explicit input");
+  return typeof input === "string" || Array.isArray(input)
+    ? (typeof input === "string" ? [input] : input).map(
+        (source) => [basename(source, extname(source)), source] as const,
+      )
+    : Object.entries(input);
+}
+
+/** Preserve valid manifest destinations; suggest defaults for missing or invalid ones. */
+function expectedPackageBins(
+  configurations: PackageBinOptions[],
+  bins: PackageBins,
+  root: string,
+): PackageBins {
+  const expected = new Map<string, string>();
+  for (const options of configurations) {
+    const outputRoot = resolve(root, options.outDir ?? "bin");
+    for (const [name, source] of inputMappings(options.input)) {
+      if (expected.has(name)) continue;
+      const shell = extname(source) === ".sh";
+      const declared = Object.hasOwn(bins, name) ? bins[name] : undefined;
+      const destination = typeof declared === "string" ? resolve(root, declared) : undefined;
+      const scoped = options.outDir && (options.emptyOutDir || configurations.length > 1);
+      const valid = destination && destination !== resolve(root) &&
+        withinRoot(root, destination) && destination !== resolve(root, source) &&
+        (shell ? extname(destination) === ".sh" : [".js", ".mjs", ".cjs"].includes(extname(destination))) &&
+        (!scoped || (destination !== outputRoot && withinRoot(outputRoot, destination)));
+      const suggestion = resolve(outputRoot, name + (shell ? ".sh" : ".mjs"));
+      expected.set(name, valid ? declared! : "./" + relative(root, suggestion).split(sep).join("/"));
+    }
+  }
+  return Object.fromEntries([...expected].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+function printExpectedPackageBins(
+  configurations: PackageBinOptions[],
+  bins: PackageBins,
+  root: string,
+): void {
+  console.info(
+    "[vite-plugin-package-bin] Expected package.json#bin (suggested paths for missing or invalid declarations):\n" +
+      JSON.stringify({ bin: expectedPackageBins(configurations, bins, root) }, null, 2),
+  );
+}
+
 /** Resolve explicit native Vite inputs against the package manifest. */
 export async function resolvePackageBinInput(
   input: PackageBinOptions["input"],
@@ -65,13 +112,7 @@ export async function resolvePackageBinInput(
       throw new Error(`Package bin source collision for "${name}": ${previous}, ${source}. Narrow discovery with discoverEntries({ pattern: "src/cli/**/*.ts" }).`);
     entries.set(name, source);
   }
-  if (input == null)
-    throw new Error("packageBin requires an explicit input");
-  const mappings = typeof input === "string" || Array.isArray(input)
-    ? (typeof input === "string" ? [input] : input).map(
-        (source) => [basename(source, extname(source)), source] as const,
-      )
-    : Object.entries(input);
+  const mappings = inputMappings(input);
   for (const [name, source] of mappings) {
     if (!Object.hasOwn(bins, name))
       throw new Error(`Input "${name}" is not declared in package.json#bin`);
@@ -239,7 +280,14 @@ export function packageBin(
     },
     async buildStart() {
       const root = resolvedConfig.root;
-      const bins = await readManagedPackageBins(root);
+      let bins: PackageBins;
+      try {
+        bins = await readManagedPackageBins(root);
+      } catch (error) {
+        printExpectedPackageBins(configurations, {}, root);
+        throw error;
+      }
+      printExpectedPackageBins(configurations, bins, root);
       if (!Object.keys(bins).length)
         throw new Error("package.json#bin must declare at least one executable");
 

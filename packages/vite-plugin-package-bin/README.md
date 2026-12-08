@@ -219,6 +219,10 @@ when enabled. The plugin never rewrites the manifest.
 | `minify`      | `false`                        | Minify Node bundles.                                                                         |
 | `validate`    | `true`                         | Check that declared executables exist, have executable permissions and start with a shebang. |
 
+## Manifest diagnostics
+
+The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the configuration's `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
+
 ## Important behavior
 
 - Output paths come from the manifest. Use `.mjs` for ESM or `.cjs` for CommonJS; `.js` output is ESM and should be used with `"type": "module"`.

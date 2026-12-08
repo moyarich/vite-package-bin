@@ -102,3 +102,7 @@ cleanup that would remove an input or overlap a non-cleaning configuration is re
 Every configuration requires `input`. Cleanup defaults to false and requires an explicit `outDir`
 when enabled. The plugin never rewrites the manifest.
 
+
+## Manifest diagnostics
+
+The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the configuration's `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
