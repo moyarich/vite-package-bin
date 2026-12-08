@@ -9,12 +9,12 @@ test("builds two explicitly named executables", async ({ project: root, manifest
     "check-dist": "./dist/bin/check-dist.mjs",
   });
   await compile({
-    input: {
-      toolkit: "src/cli/release-cli.ts",
-      "check-dist": "src/tools/inspect-cli.ts",
-    },
     outDir: "dist/bin",
     emptyOutDir: true,
+    builds: [{ input: {
+      toolkit: "src/cli/release-cli.ts",
+      "check-dist": "src/tools/inspect-cli.ts",
+    } }],
   });
   expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
   expect(execFileSync(process.execPath, [join(root, "dist/bin/toolkit.mjs")], { encoding: "utf8" }).trim()).toBe("release CLI");

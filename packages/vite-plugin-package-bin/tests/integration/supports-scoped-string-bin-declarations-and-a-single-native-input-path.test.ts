@@ -16,7 +16,7 @@ test("supports scoped string bin declarations and a single native input path", a
   const original = await manifest("./dist/bin/public-api-cli.mjs");
   const source = join(root, "src/public-api-cli.ts");
   await writeFile(source, 'console.log("single CLI");\n');
-  await compile({ input: source });
+  await compile({ builds: [{ input: source }] });
   expect(printedManifest(diagnostics)).toEqual({ bin: { "public-api-cli": "./dist/bin/public-api-cli.mjs" } });
   expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
   expect(execFileSync(process.execPath, [join(root, "dist/bin/public-api-cli.mjs")], { encoding: "utf8" }).trim()).toBe("single CLI");

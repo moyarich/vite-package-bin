@@ -16,13 +16,17 @@ test("rejects missing bin declaration", async ({ project: root, manifest, compil
   await mkdir(join(root, "dist/bin"), { recursive: true });
   const sentinel = join(root, "dist/bin/keep.txt");
   await writeFile(sentinel, "keep");
-  await expect(compile([
-    { input: { release: "src/cli/release-cli.ts" }, outDir: "dist/bin", emptyOutDir: true },
-    { input: { inspect: "src/tools/inspect-cli.ts" }, outDir: "dist/tools", emptyOutDir: true },
-  ])).rejects.toThrow(/must declare at least one executable/);
+  await expect(compile({
+    outDir: "dist",
+    emptyOutDir: true,
+    builds: [
+      { input: { release: "src/cli/release-cli.ts" } },
+      { input: { inspect: "src/tools/inspect-cli.ts" } },
+    ],
+  })).rejects.toThrow(/must declare at least one executable/);
   expect(printedManifest(diagnostics)).toEqual({ bin: {
-    release: "./dist/bin/release.mjs",
-    inspect: "./dist/tools/inspect.mjs",
+    release: "./dist/release.mjs",
+    inspect: "./dist/inspect.mjs",
   } });
   expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
   expect(await readFile(sentinel, "utf8")).toBe("keep");

@@ -26,7 +26,7 @@ export const test = baseTest
     };
   })
   .extend("compile", ({ root }) => {
-    return (options: PackageBinOptions | PackageBinOptions[]) =>
+    return (options: PackageBinOptions) =>
       build({
         root,
         configFile: false,

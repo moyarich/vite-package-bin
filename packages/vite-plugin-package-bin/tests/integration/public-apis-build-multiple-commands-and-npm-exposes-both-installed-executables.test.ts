@@ -4,30 +4,12 @@ import { expect, type MockInstance } from "vitest";
 import { test } from "../fixtures/test.ts";
 import {
   discoverEntries,
-  type PackageBinOptions,
 } from "../../src/index.ts";
 
 const bins = {
   release: "./dist/bin/release.mjs",
   inspect: "./dist/tools/inspect.cjs",
 };
-
-function configurations(root: string): PackageBinOptions[] {
-  return [
-    {
-      input: discoverEntries({ root, pattern: "src/cli/**/*-cli.ts", name: "*-cli" }),
-      outDir: "dist/bin",
-      emptyOutDir: true,
-      target: "node22",
-    },
-    {
-      input: discoverEntries({ root, pattern: "src/tools/**/*-cli.ts", name: /^(?<name>.+)-cli$/ }),
-      outDir: "dist/tools",
-      emptyOutDir: true,
-      minify: true,
-    },
-  ];
-}
 
 function printedManifest(spy: MockInstance<typeof console.info>) {
   const messages = spy.mock.calls
@@ -39,7 +21,14 @@ function printedManifest(spy: MockInstance<typeof console.info>) {
 
 test("public APIs build multiple commands and npm exposes both installed executables", async ({ project: root, manifest, compile, diagnostics, npm }) => {
   const original = await manifest(bins);
-  await compile(configurations(root));
+  await compile({
+    outDir: "dist",
+    emptyOutDir: true,
+    builds: [
+      { input: discoverEntries({ root, pattern: "src/cli/**/*-cli.ts", name: "*-cli" }), target: "node22" },
+      { input: discoverEntries({ root, pattern: "src/tools/**/*-cli.ts", name: /^(?<name>.+)-cli$/ }), minify: true },
+    ],
+  });
   expect(printedManifest(diagnostics)).toEqual({ bin: bins });
   expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
   for (const destination of Object.values(bins)) {

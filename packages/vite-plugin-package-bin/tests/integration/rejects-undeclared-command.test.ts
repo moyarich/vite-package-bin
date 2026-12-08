@@ -16,13 +16,17 @@ test("rejects undeclared command", async ({ project: root, manifest, compile, di
   await mkdir(join(root, "dist/bin"), { recursive: true });
   const sentinel = join(root, "dist/bin/keep.txt");
   await writeFile(sentinel, "keep");
-  await expect(compile([
-    { input: { release: "src/cli/release-cli.ts" }, outDir: "dist/bin", emptyOutDir: true },
-    { input: { inspect: "src/tools/inspect-cli.ts" }, outDir: "dist/tools", emptyOutDir: true },
-  ])).rejects.toThrow(/not declared/);
+  await expect(compile({
+    outDir: "dist",
+    emptyOutDir: true,
+    builds: [
+      { input: { release: "src/cli/release-cli.ts" } },
+      { input: { inspect: "src/tools/inspect-cli.ts" } },
+    ],
+  })).rejects.toThrow(/not declared/);
   expect(printedManifest(diagnostics)).toEqual({ bin: {
     release: "./dist/bin/release.mjs",
-    inspect: "./dist/tools/inspect.mjs",
+    inspect: "./dist/inspect.mjs",
   } });
   expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
   expect(await readFile(sentinel, "utf8")).toBe("keep");

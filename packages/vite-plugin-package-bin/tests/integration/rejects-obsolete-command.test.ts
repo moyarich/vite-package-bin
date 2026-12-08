@@ -16,10 +16,14 @@ test("rejects obsolete command", async ({ project: root, manifest, compile, diag
   await mkdir(join(root, "dist/bin"), { recursive: true });
   const sentinel = join(root, "dist/bin/keep.txt");
   await writeFile(sentinel, "keep");
-  await expect(compile([
-    { input: { release: "src/cli/release-cli.ts" }, outDir: "dist/bin", emptyOutDir: true },
-    { input: { inspect: "src/tools/inspect-cli.ts" }, outDir: "dist/tools", emptyOutDir: true },
-  ])).rejects.toThrow(/No source entry matched package bin "obsolete"/);
+  await expect(compile({
+    outDir: "dist",
+    emptyOutDir: true,
+    builds: [
+      { input: { release: "src/cli/release-cli.ts" } },
+      { input: { inspect: "src/tools/inspect-cli.ts" } },
+    ],
+  })).rejects.toThrow(/No source entry matched package bin "obsolete"/);
   expect(printedManifest(diagnostics)).toEqual({ bin: {
     release: "./dist/bin/release.mjs",
     inspect: "./dist/tools/inspect.cjs",
