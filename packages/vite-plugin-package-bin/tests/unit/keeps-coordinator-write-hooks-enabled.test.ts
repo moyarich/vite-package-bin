@@ -84,6 +84,6 @@ test("configures native build environments without repeated cleanup", async ({ m
     ? plugin.config : plugin.config?.handler;
   const config = await configure?.call({} as never, { root: "/repo" }, { command: "build", mode: "production" }) as UserConfig;
   expect(config.build).toEqual(expect.objectContaining({ outDir: "/repo/dist/bin", emptyOutDir: false }));
-  expect(config.environments?.packageBin0.build).toEqual(expect.objectContaining({ outDir: "/repo/dist/bin", emptyOutDir: false }));
+  expect(config.environments?.client.build).toEqual(expect.objectContaining({ outDir: "/repo/dist/bin", emptyOutDir: false }));
   expect(config.builder?.buildApp).toBeTypeOf("function");
 });

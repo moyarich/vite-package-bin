@@ -345,7 +345,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
           const destination = destinationFor(root, plan.bins[name]);
           if (seen.has(destination)) continue;
           seen.add(destination);
-          const environment = `packageBin${jobs.length}`;
+          const environment = jobs.length === 0 ? "client" : `packageBin${jobs.length}`;
           const build = cli.build!;
           const output = build.rolldownOptions!.output;
           if (!output || Array.isArray(output))
@@ -370,7 +370,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
       }
       const shellOnly = jobs.length === 0;
       if (shellOnly) {
-        environments.packageBinShell = {
+        environments.client = {
           consumer: "server",
           build: {
             outDir: sharedOutDir,
@@ -395,7 +395,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
               await chmod(destination, 0o755);
             }
             if (shellOnly)
-              await builder.build(builder.environments.packageBinShell);
+              await builder.build(builder.environments.client);
             for (const plan of plans) {
               if (plan.options.validate !== false)
                 await validatePackageBins(plan.bins, root);
