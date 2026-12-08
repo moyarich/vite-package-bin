@@ -17,6 +17,7 @@ test("composes with static copy across executable environments", async ({
   await mkdir(join(root, "schemas"));
   await writeFile(join(root, "schemas/config.json"), '{"type":"object"}\n');
 
+  let copies = 0;
   const builder = await createBuilder({
     root,
     configFile: false,
@@ -31,7 +32,15 @@ test("composes with static copy across executable environments", async ({
         ],
       }),
       viteStaticCopy({
-        targets: [{ src: "schemas/*.json", dest: "schemas", rename: "runtime.json" }],
+        targets: [{
+          src: "schemas/*.json",
+          dest: "schemas",
+          rename: { stripBase: true, name: "runtime.json" },
+          transform(content) {
+            copies++;
+            return content;
+          },
+        }],
       }),
     ],
   });
@@ -39,5 +48,6 @@ test("composes with static copy across executable environments", async ({
 
   expect(await readFile(join(root, "dist/bin/release.mjs"), "utf8")).toMatch(/^#!/);
   expect(await readFile(join(root, "dist/bin/inspect.mjs"), "utf8")).toMatch(/^#!/);
+  expect(copies).toBe(1);
   expect(await readFile(join(root, "dist/schemas/runtime.json"), "utf8")).toBe('{"type":"object"}\n');
 }, 30_000);
