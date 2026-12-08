@@ -1,10 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
 - Coordinate output cleanup once through shared `outDir` and `emptyOutDir`, with independent `builds` settings.
-
-All notable changes to `@moyarich/vite-plugin-package-bin` are documented in this file.
-
-## [0.1.0]
+- Declarative package bins with native Vite build environments
 
 ### Source discovery
 
