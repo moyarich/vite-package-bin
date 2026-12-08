@@ -1,0 +1,101 @@
+# Discovering entry points
+
+The synchronous `discoverEntries()` utility creates a named input map independently of the package manifest. Use it when your CLI filenames follow a convention.
+
+## Discover commands by filename
+
+Given these files:
+
+```text
+src/cli/release-cli.ts
+src/cli/inspect-cli.ts
+src/cli/helper.ts
+```
+
+```ts
+import { discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
+const input = discoverEntries({
+  pattern: "src/cli/**/*-cli.ts",
+  name: "*-cli",
+});
+```
+
+The result maps `release` and `inspect` to their absolute source paths. The helper is excluded by the file pattern.
+
+The equivalent regex name rule is `/^(?<name>.+)-cli$/`. Name rules apply to basenames without extensions and must capture exactly one group. Omitting the name rule keeps the full basename.
+
+## Use discovery with packageBin
+
+Declare the commands in your manifest:
+
+```json
+{
+  "bin": {
+    "release": "./dist/bin/release.mjs",
+    "inspect": "./dist/bin/inspect.mjs"
+  }
+}
+```
+
+```ts
+import { defineConfig } from "vite";
+import { discoverEntries, packageBin } from "@moyarich/vite-plugin-package-bin";
+
+export default defineConfig({
+  plugins: [
+    packageBin({
+      outDir: "dist/bin",
+      emptyOutDir: true,
+      builds: [
+        {
+          input: discoverEntries({
+            pattern: "src/cli/**/*-cli.ts",
+            name: "*-cli",
+          }),
+        },
+      ],
+    }),
+  ],
+});
+```
+
+## Multiple rules and explicit entries
+
+```ts
+const input = {
+  ...discoverEntries([
+    { pattern: "src/cli/**/*-cli.ts", name: "*-cli" },
+    { pattern: "src/scripts/*.sh" },
+  ]),
+  status: "src/status/main.ts",
+};
+```
+
+Declare every resulting command in the manifest before building. JavaScript object spread can override duplicate keys, so choose distinct names for manually added commands.
+
+## Standalone Vite inputs
+
+Discovery can also be used without the package-bin plugin:
+
+```ts
+import { defineConfig } from "vite";
+import { discoverEntries } from "@moyarich/vite-plugin-package-bin";
+
+export default defineConfig({
+  build: {
+    ssr: true,
+    outDir: "dist",
+    rolldownOptions: {
+      input: discoverEntries({ pattern: "src/cli/*-cli.ts", name: "*-cli" }),
+      output: { entryFileNames: "[name].mjs" },
+    },
+  },
+});
+```
+
+This only discovers entries. It does not enforce manifest destinations, add executable permissions, or guarantee standalone executables. Use `packageBin()` for installable package commands.
+
+## Discovery rules
+
+Patterns are relative to `root`, which defaults to the current working directory. Nonmatching name rules skip files. Two different files producing the same command name cause an error; narrow the patterns or use explicit mappings.

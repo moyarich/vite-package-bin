@@ -1,15 +1,45 @@
 # Building package bins
 
-Every `package.json#bin` command maps to exactly one source. Use explicit `input` if names do not match.
+Use one package to distribute multiple commands with different output formats and build settings.
+
+## Declare the outputs
+
+In `package.json`:
 
 ```json
 {
+  "type": "module",
+  "files": ["dist"],
   "bin": {
-    "tool": "./dist/bin/tool.mjs",
-    "check-dist": "./dist/bin/check-dist.mjs"
+    "greet": "./dist/bin/greet.mjs",
+    "inspect": "./dist/bin/inspect.cjs",
+    "setup": "./dist/bin/setup.sh"
   }
 }
 ```
+
+Create these three source files:
+
+```ts
+// src/cli/greet.ts
+console.log("Hello", process.argv[2] ?? "world");
+```
+
+```ts
+// src/cli/inspect.ts
+import { platform } from "node:os";
+console.log(platform());
+```
+
+```bash
+#!/usr/bin/env bash
+# src/scripts/setup.sh
+echo "Setup complete"
+```
+
+The shebang must be the first line of the shell source.
+
+## Configure the builds
 
 ```ts
 import { defineConfig } from "vite";
@@ -18,56 +48,60 @@ import { packageBin } from "@moyarich/vite-plugin-package-bin";
 export default defineConfig({
   plugins: [
     packageBin({
-      emptyOutDir: true,
       outDir: "dist/bin",
+      emptyOutDir: true,
       builds: [
+        { input: { greet: "src/cli/greet.ts" }, target: "node22" },
         {
-          input: {
-            tool: "src/commands/main.ts",
-            "check-dist": "src/commands/check-dist.ts",
-          },
-          external: ["commander"],
+          input: { inspect: "src/cli/inspect.ts" },
+          target: "node22",
+          sourcemap: true,
         },
+        { input: { setup: "src/scripts/setup.sh" } },
       ],
     }),
   ],
 });
 ```
 
-`external` keeps a dependency out of the generated bundles. Make sure the consumer package provides that dependency at runtime.
+Run `npx vite build`. Test the outputs with:
 
-## Name-based discovery
-
-Use `discoverEntries()` to select specific files, or provide explicit source paths.
-
-```ts
-import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
-
-packageBin({
-  emptyOutDir: true,
-  outDir: "dist/bin",
-  builds: [
-    {
-      input: discoverEntries({ pattern: "src/commands/**/*.ts" }),
-    },
-  ],
-});
+```sh
+node dist/bin/greet.mjs Ada
+node dist/bin/inspect.cjs
+bash dist/bin/setup.sh
 ```
 
-All explicit inputs must match declared commands. The manifest supplies the
-output destinations, and the plugin validates the combined inputs before building.
+The shell script requires Bash on the target machine. It is copied, not transpiled.
 
-## Shell commands
+## Choose an input form
 
-Shell scripts are copied rather than bundled. They need an existing shebang such as `#!/usr/bin/env bash`, and a matching `.sh` bin path. See [examples](../../../packages/vite-plugin-package-bin/tests/fixtures/README.md).
+| Input | Command name |
+| --- | --- |
+| `"src/cli/greet.ts"` | greet |
+| `["src/cli/greet.ts", "src/cli/inspect.ts"]` | greet, inspect |
+| `{ hello: "src/cli/greet.ts" }` | hello |
 
-## Output validation
+Each name must appear in the manifest, and every declared command needs a source across the builds. Use [source discovery](../02-discovering-entries/page.mdx) to generate larger mappings.
 
-The plugin sets execute permissions and validates each declared output by default. The `emptyOutDir` option clears the configured directory before rebuilding; all bin destinations must be under that shared directory. Separate Node entry points each produce a standalone bundle—there is no cross-command shared-chunk output.
+## External dependencies
 
-## Troubleshooting
+Node imports prefixed with `node:` are external automatically. To keep an installed dependency outside the bundle:
 
-- **No source matched:** Provide a `input` entry for the bin or correct the discovery patterns and `bin` paths.
-- **Source collision:** Narrow discovery patterns or explicitly map the command using `input`.
-- **Missing shebang:** Add one to shell sources; Node executables are given a Node shebang automatically.
-- **Unexpected distribution path:** Check the exact value of `package.json#bin`.
+```ts
+{
+  input: { greet: "src/cli/greet.ts" },
+  external: ["commander"],
+}
+```
+
+If your source uses Commander at runtime, install it as a regular dependency with `npm install commander`, not only a development dependency. The consumer must have access to external dependencies.
+
+## Output formats and cleanup
+
+- Use `.mjs` for ESM, `.cjs` for CommonJS, or `.js` for ESM in a package with `"type": "module"`.
+- Each Node executable is bundled independently; there are no shared chunks between commands.
+- With `emptyOutDir: true`, the explicitly configured directory is cleaned once before building. Never point it at source files or unrelated build outputs.
+- All destinations must remain inside the package root and inside `outDir` when supplied.
+
+See the [API reference](../../03-reference/01-package-bin/page.mdx) for every build option.

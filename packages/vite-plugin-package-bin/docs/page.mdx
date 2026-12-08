@@ -1,10 +1,24 @@
 # Vite Plugin Package Bin
 
-`@moyarich/vite-plugin-package-bin` builds independent Node.js executables declared in `package.json#bin`.
+Build command-line tools that users can install with npm, without maintaining a separate bundler configuration for every command.
 
-- [Getting started](./01-getting-started/page.mdx)
-- [Building package bins](./02-guides/01-building-package-bins/page.mdx)
-- [API reference](./03-reference/01-package-bin/page.mdx)
-- [Examples](https://github.com/moyarich/vite-plugin-package-bin/tree/main/packages/vite-plugin-package-bin/tests/fixtures)
+The plugin reads executable destinations from your package manifest, bundles each Node.js command independently, and copies shell scripts when needed. It adds executable permissions and validates the resulting files.
 
-Use the plugin in your Vite configuration to build and validate the executables your package exposes to users.
+## Start here
+
+- [Getting started](./01-getting-started/page.mdx) — create, build, pack and install your first command.
+- [Building package bins](./02-guides/01-building-package-bins/page.mdx) — build multiple commands, including shell scripts and CommonJS.
+- [Discovering entry points](./02-guides/02-discovering-entries/page.mdx) — name commands from source files using glob or regex captures.
+- [Troubleshooting](./02-guides/03-troubleshooting/page.mdx) — fix manifest, output and runtime errors.
+- [API reference](./03-reference/01-package-bin/page.mdx) — configuration options, types and build lifecycle.
+
+## How it fits together
+
+| File or setting | Responsibility |
+| --- | --- |
+| `package.json#bin` | Public command names and installed executable destinations |
+| `src/cli/` | Command implementation |
+| `vite.config.ts` | Source mapping and build settings |
+| `dist/bin/` | Generated files included in the npm package |
+
+The plugin runs at build time in Node.js, not in the browser. The documentation site demonstrates configuration and terminal workflows; it does not execute Node CLI builds in your browser.
