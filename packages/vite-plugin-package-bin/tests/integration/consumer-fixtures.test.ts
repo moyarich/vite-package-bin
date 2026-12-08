@@ -3,7 +3,12 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "../fixtures/test.ts";
 
-const cases = [
+const cases: Array<{
+  name: string;
+  input: Record<string, string>;
+  bin: Record<string, string>;
+  commands: Record<string, string>;
+}> = [
   {
     name: "single command",
     input: { "hello-cli": "src/cli/release-cli.ts" },
@@ -22,12 +27,7 @@ const cases = [
     },
     commands: { toolkit: "release CLI", "check-dist": "inspect CLI" },
   },
-] satisfies Array<{
-  name: string;
-  input: Record<string, string>;
-  bin: Record<string, string>;
-  commands: Record<string, string>;
-}>;
+];
 
 for (const { name, input, bin, commands } of cases) {
   test(`builds and runs ${name} from the shared project`, async ({
@@ -37,7 +37,7 @@ for (const { name, input, bin, commands } of cases) {
     await compile({ input, outDir: "dist/bin", emptyOutDir: true });
     expect(await readFile(join(root, "package.json"), "utf8")).toBe(original);
     for (const [command, output] of Object.entries(commands)) {
-      expect(execFileSync(process.execPath, [join(root, (bin as Record<string, string>)[command])], {
+      expect(execFileSync(process.execPath, [join(root, bin[command])], {
         encoding: "utf8",
       }).trim()).toBe(output);
     }
