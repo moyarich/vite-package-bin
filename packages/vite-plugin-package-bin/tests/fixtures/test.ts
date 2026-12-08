@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { build } from "vite";
 import { test as baseTest, vi } from "vitest";
 import { packageBin, type PackageBinOptions } from "../../src/index.ts";
@@ -11,6 +11,19 @@ export const test = baseTest
     const root = await mkdtemp(join(tmpdir(), "package-bin-"));
     onCleanup(() => rm(root, { recursive: true, force: true }));
     return root;
+  })
+  .extend("project", async ({ root }) => {
+    await cp(resolve(import.meta.dirname, "project"), root, { recursive: true });
+    return root;
+  })
+  .extend("manifest", ({ project }) => {
+    return async (bin: Record<string, string> | string | undefined) => {
+      const path = join(project, "package.json");
+      const pkg = JSON.parse(await readFile(path, "utf8"));
+      const text = JSON.stringify({ ...pkg, bin }, null, 2);
+      await writeFile(path, text);
+      return text;
+    };
   })
   .extend("compile", ({ root }) => {
     return (options: PackageBinOptions | PackageBinOptions[]) =>
