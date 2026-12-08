@@ -19,13 +19,12 @@ import {
 import type { InlineConfig, Plugin, ResolvedConfig } from "vite";
 import { build } from "vite";
 import {
-  discoverCandidates,
   normalizePackageBins,
   type PackageBins,
 } from "./discovery.ts";
 
 export interface PackageBinOptions {
-  input?: string | string[] | Record<string, string>;
+  input: string | string[] | Record<string, string>;
   /** Clean the configured output directory before building (default: false). */
   emptyOutDir?: boolean;
   outDir?: string;
@@ -53,7 +52,7 @@ export async function readManagedPackageBins(
   );
 }
 
-/** Resolve explicit native Vite inputs, or discover declared commands by basename. */
+/** Resolve explicit native Vite inputs against the package manifest. */
 export async function resolvePackageBinInput(
   input: PackageBinOptions["input"],
   root: string,
@@ -66,30 +65,22 @@ export async function resolvePackageBinInput(
       throw new Error(`Package bin source collision for "${name}": ${previous}, ${source}. Narrow discovery with discoverEntries({ pattern: "src/cli/**/*.ts" }).`);
     entries.set(name, source);
   }
-  if (input === undefined) {
-    for (const pattern of ["src/**/*.ts", "src/cli/**/*.sh"]) {
-      for (const [name, source] of discoverCandidates({ pattern }, root)) {
-        if (!Object.hasOwn(bins, name)) continue;
-        if ((extname(source) === ".sh") !== (extname(bins[name]) === ".sh")) continue;
-        add(name, source);
-      }
-    }
-  } else {
-    const mappings = typeof input === "string" || Array.isArray(input)
-      ? (typeof input === "string" ? [input] : input).map(
-          (source) => [basename(source, extname(source)), source] as const,
-        )
-      : Object.entries(input);
-    for (const [name, source] of mappings) {
-      if (!Object.hasOwn(bins, name))
-        throw new Error(`Input "${name}" is not declared in package.json#bin`);
-      const path = resolve(root, source);
-      if (!withinRoot(root, path))
-        throw new Error(`Source path escapes package root: ${source}`);
-      if (!(await stat(path).catch(() => null))?.isFile())
-        throw new Error(`CLI source not found: ${source}`);
-      add(name, path);
-    }
+  if (input == null)
+    throw new Error("packageBin requires an explicit input");
+  const mappings = typeof input === "string" || Array.isArray(input)
+    ? (typeof input === "string" ? [input] : input).map(
+        (source) => [basename(source, extname(source)), source] as const,
+      )
+    : Object.entries(input);
+  for (const [name, source] of mappings) {
+    if (!Object.hasOwn(bins, name))
+      throw new Error(`Input "${name}" is not declared in package.json#bin`);
+    const path = resolve(root, source);
+    if (!withinRoot(root, path))
+      throw new Error(`Source path escapes package root: ${source}`);
+    if (!(await stat(path).catch(() => null))?.isFile())
+      throw new Error(`CLI source not found: ${source}`);
+    add(name, path);
   }
   return Object.fromEntries(entries);
 }
@@ -207,10 +198,12 @@ export async function copyShellCliEntries(
  * copies shell package bins as executable scripts.
  */
 export function packageBin(
-  options: PackageBinOptions | PackageBinOptions[] = {},
+  options: PackageBinOptions | PackageBinOptions[],
 ): Plugin {
   const configurations = Array.isArray(options) ? options : [options];
   if (!configurations.length) throw new Error("Provide at least one packageBin configuration");
+  if (configurations.some((configuration) => configuration?.input == null))
+    throw new Error("packageBin requires an explicit input in every configuration");
   const virtualEntry = "\0vite-plugin-package-bin";
   let resolvedConfig: ResolvedConfig;
   return {
@@ -265,18 +258,7 @@ export function packageBin(
           : undefined;
         if (options.emptyOutDir && !outputRoot)
           throw new Error("emptyOutDir requires an explicit outDir");
-        const scopedBins = Object.fromEntries(
-          Object.entries(bins).filter(([, destination]) => {
-            if (!outputRoot || configurations.length === 1) return true;
-            const path = destinationFor(root, destination);
-            return path !== outputRoot && withinRoot(outputRoot, path);
-          }),
-        );
-        const entries = await resolvePackageBinInput(
-          options.input,
-          root,
-          options.input === undefined ? scopedBins : bins,
-        );
+        const entries = await resolvePackageBinInput(options.input, root, bins);
         const groupBins = Object.fromEntries(
           Object.keys(entries).map((name) => [name, bins[name]]),
         );

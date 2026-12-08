@@ -5,7 +5,7 @@ Build installable Node.js command-line tools with Vite. Declare your commands in
 ## Features
 
 - Build one independent bundle per CLI command.
-- Use explicit source mappings or discover TypeScript entry points automatically.
+- Use explicit source mappings or declarative source discovery.
 - Support object and string forms of `package.json#bin`.
 - Write `.mjs`, `.cjs`, or ESM `.js` files to declared destinations.
 - Copy shell scripts without bundling them.
@@ -120,16 +120,9 @@ packageBin({
 
 Shell scripts must include their own shebang, such as `#!/usr/bin/env bash`. Each Node command is bundled separately.
 
-## Automatic discovery
+## Source discovery
 
-Omit `input` to match declared command names against TypeScript source
-basenames in `src/**/*.ts` and shell sources in `src/cli/**/*.sh`.
-
-```ts
-packageBin();
-```
-
-For custom naming conventions, use explicit discovery:
+Use `discoverEntries()` to select source files explicitly:
 
 ```ts
 import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
@@ -210,15 +203,14 @@ assigned exactly once; undeclared explicit inputs are rejected. All assignments
 are checked before cleanup. Overlapping cleanup directories are cleaned once;
 cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
 
-`packageBin()` and `packageBin({})` automatically discover declared commands
-by source basename. Cleanup defaults to false and requires an explicit `outDir`
+Every configuration requires `input`. Cleanup defaults to false and requires an explicit `outDir`
 when enabled. The plugin never rewrites the manifest.
 
 ## Configuration
 
 | Option        | Default                        | Purpose                                                                                      |
 | ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
-| `input` | Automatic discovery | Source path, path array, or command-to-source mapping. |
+| `input` | Required | Source path, path array, or command-to-source mapping. |
 | `emptyOutDir` | `false`                       | Choose whether to clean the output directory before building.                                |
 | `outDir`      | —                          | Scope multiple configurations and set the cleanup target.                                         |
 | `target`      | `node24`                       | Set the Node.js build target.                                                                |

@@ -1,11 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-const { build, chmod, copyFile, globSync, mkdir, readFile, rm } = vi.hoisted(
+const { build, chmod, copyFile, mkdir, readFile, rm } = vi.hoisted(
   () => ({
     build: vi.fn(),
     chmod: vi.fn(),
     copyFile: vi.fn(),
-    globSync: vi.fn(),
     mkdir: vi.fn(),
     readFile: vi.fn(),
     rm: vi.fn(),
@@ -22,12 +21,6 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   stat: async () => ({ isFile: () => true }),
 }));
 
-vi.mock("node:fs", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("node:fs")>()),
-  globSync,
-  statSync: () => ({ isFile: () => true }),
-}));
-
 vi.mock("vite", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vite")>()),
   build,
@@ -38,11 +31,6 @@ import { packageBin } from "../src/packageBin.ts";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  globSync.mockImplementation((pattern: string) => {
-    if (pattern === "src/**/*.ts") return ["src/release.ts"];
-    if (pattern === "src/cli/**/*.sh") return ["src/cli/install.sh"];
-    return [];
-  });
   readFile.mockImplementation(async (path: unknown) => {
     const value = String(path);
     if (value.endsWith("package.json")) {
@@ -66,6 +54,7 @@ beforeEach(() => {
 
 test("builds Node package bins and copies shell package bins", async () => {
   const plugin = packageBin({
+    input: ["src/release.ts", "src/cli/install.sh"],
     emptyOutDir: true,
     outDir: "dist/bin",
     validate: false,
@@ -90,8 +79,6 @@ test("builds Node package bins and copies shell package bins", async () => {
   expect(buildStart).toBeTypeOf("function");
   await buildStart?.call({} as never, {} as never);
 
-  expect(globSync).toHaveBeenCalledWith("src/**/*.ts", { cwd: "/repo" });
-  expect(globSync).toHaveBeenCalledWith("src/cli/**/*.sh", { cwd: "/repo" });
   expect(rm).toHaveBeenCalledWith("/repo/dist/bin", {
     recursive: true,
     force: true,
@@ -114,6 +101,7 @@ test("builds Node package bins and copies shell package bins", async () => {
 
 test("does not write an empty coordinator build to Vite's default dist", async () => {
   const plugin = packageBin({
+    input: ["src/release.ts", "src/cli/install.sh"],
     emptyOutDir: true,
     outDir: "dist/bin",
     validate: false,
@@ -155,18 +143,17 @@ test("builds multiple configurations with individual settings and one cleanup", 
 
 test("rejects duplicate configuration ownership before cleanup", async () => {
   await expect(runPlugin([
-    { outDir: "dist/bin", emptyOutDir: true },
-    { outDir: "dist/bin", emptyOutDir: true },
+    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
+    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
   ])).rejects.toThrow(/multiple configurations/);
   expect(rm).not.toHaveBeenCalled();
   expect(build).not.toHaveBeenCalled();
 });
 
-test("accepts an empty options object and discovers manifest destinations", async () => {
-  await runPlugin({ validate: false });
-  expect(build).toHaveBeenCalledTimes(1);
-  expect(copyFile).toHaveBeenCalledTimes(1);
-  expect(rm).not.toHaveBeenCalled();
+test("rejects missing explicit input at configuration time", () => {
+  expect(() => packageBin({} as never)).toThrow(/requires an explicit input/);
+  expect(() => packageBin(undefined as never)).toThrow(/requires an explicit input/);
+  expect(() => packageBin([{ input: "src/release.ts" }, {} as never])).toThrow(/requires an explicit input/);
 });
 
 test("supports separate output directories and rejects missing commands before cleanup", async () => {
@@ -175,15 +162,15 @@ test("supports separate output directories and rejects missing commands before c
     install: "scripts/bin/install.sh",
   } }));
   await runPlugin([
-    { outDir: "dist/bin", emptyOutDir: true, validate: false },
-    { outDir: "scripts/bin", emptyOutDir: true, validate: false },
+    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true, validate: false },
+    { outDir: "scripts/bin", input: "src/cli/install.sh", emptyOutDir: true, validate: false },
   ]);
   expect(rm).toHaveBeenCalledTimes(2);
   expect(copyFile).toHaveBeenCalledWith("/repo/src/cli/install.sh", "/repo/scripts/bin/install.sh");
   vi.clearAllMocks();
   await expect(runPlugin([
-    { outDir: "dist/bin", emptyOutDir: true, validate: false },
-    { outDir: "other", emptyOutDir: true, validate: false },
+    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true, validate: false },
+    { outDir: "other", input: {}, emptyOutDir: true, validate: false },
   ])).rejects.toThrow(/No source entry matched package bin "install"/);
   expect(rm).not.toHaveBeenCalled();
 });

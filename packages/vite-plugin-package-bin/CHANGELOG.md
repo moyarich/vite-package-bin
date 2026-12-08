@@ -6,7 +6,7 @@ All notable changes to `@moyarich/vite-plugin-package-bin` are documented in thi
 
 ### Source discovery
 
-- Support glob and regex source name extraction for automatic CLI discovery, including prefix and suffix conventions.
+- Support glob and regex source name extraction for explicit CLI discovery, including prefix and suffix conventions.
 
 ### API naming
 

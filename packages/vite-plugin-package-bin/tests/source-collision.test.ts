@@ -13,7 +13,7 @@ test("reports source collisions with troubleshooting guidance", async () => {
     await writeFile(join(root, "src/cli/release.ts"), "export {};");
     await assert.rejects(
       () =>
-        resolvePackageBinInput(undefined, root, {
+        resolvePackageBinInput(["src/release.ts", "src/cli/release.ts"], root, {
           release: "./bin/release.mjs",
         }),
       (error: Error) => {

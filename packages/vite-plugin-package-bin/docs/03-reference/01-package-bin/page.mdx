@@ -2,7 +2,7 @@
 
 ```ts
 interface PackageBinOptions {
-  input?: string | string[] | Record<string, string>;
+  input: string | string[] | Record<string, string>;
   outDir?: string;
   emptyOutDir?: boolean;
   target?: string;
@@ -21,7 +21,7 @@ interface EntryOptions {
 
 | Option | Default / behavior |
 | --- | --- |
-| `input` | Discover declared commands by basename when omitted. |
+| `input` | Required source path, path array, or named input map. |
 | `outDir` | Optional scope and cleanup boundary; manifest determines actual destinations. |
 | `emptyOutDir` | `false`; requires explicit output directory when enabled. |
 | `target` | `node24` |
@@ -32,7 +32,7 @@ interface EntryOptions {
 
 ### Public exports
 
-- `packageBin(options?: PackageBinOptions | PackageBinOptions[]): Plugin`
+- `packageBin(options: PackageBinOptions | PackageBinOptions[]): Plugin`
 - `discoverEntries(options: EntryOptions | EntryOptions[]): Record<string, string>`
 - Types: `PackageBinOptions` and `EntryOptions`.
 
@@ -99,7 +99,6 @@ assigned exactly once; undeclared explicit inputs are rejected. All assignments
 are checked before cleanup. Overlapping cleanup directories are cleaned once;
 cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
 
-`packageBin()` and `packageBin({})` automatically discover declared commands
-by source basename. Cleanup defaults to false and requires an explicit `outDir`
+Every configuration requires `input`. Cleanup defaults to false and requires an explicit `outDir`
 when enabled. The plugin never rewrites the manifest.
 

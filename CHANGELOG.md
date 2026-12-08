@@ -16,10 +16,10 @@
 
 - Export `discoverEntries()` for native Vite entry discovery with mixed naming conventions and no manifest dependency.
 
-- Support glob and regex source name extraction for automatic CLI discovery, including prefix and suffix conventions.
+- Support glob and regex source name extraction for explicit CLI discovery, including prefix and suffix conventions.
 
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.
-- Discover TypeScript entry points automatically or specify exact command-to-source mappings with `input`.
+- Select source files through required `input`, using declarative discovery or exact command-to-source mappings.
 - Generate ESM and CommonJS executables at manifest-defined paths, including nested output directories.
 - Add Node.js shebangs and executable permissions automatically.
 - Copy shell script commands alongside Node.js executables without bundling them.
