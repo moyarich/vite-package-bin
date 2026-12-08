@@ -19,7 +19,7 @@ test("creates one independent build per CLI entry", () => {
     assert.equal(config.configFile, false);
     assert.equal(config.build?.emptyOutDir, false);
     assert.equal(config.build?.outDir, "/repo/bin");
-    const output = config.build?.rollupOptions?.output;
+    const output = config.build?.rolldownOptions?.output;
     assert.ok(output && !Array.isArray(output));
     assert.equal(output.codeSplitting, false);
     assert.equal(output.entryFileNames, `${name}.mjs`);

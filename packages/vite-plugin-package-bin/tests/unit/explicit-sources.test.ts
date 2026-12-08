@@ -20,7 +20,7 @@ test("explicit mappings use command names rather than source basenames", async (
     "workflows-cli": "./dist/bin/workflows-cli.mjs",
   });
   assert.equal(builds[0].config.build?.outDir, join(root, "dist/bin"));
-  const output = builds[0].config.build?.rollupOptions?.output;
+  const output = builds[0].config.build?.rolldownOptions?.output;
   assert.ok(output && !Array.isArray(output));
   assert.equal(output.entryFileNames, "workflows-cli.mjs");
   await assert.rejects(

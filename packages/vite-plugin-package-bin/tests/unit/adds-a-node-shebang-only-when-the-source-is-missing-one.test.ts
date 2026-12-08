@@ -21,12 +21,12 @@ test("adds a Node shebang only when the source is missing one", async ({ root })
     root,
   );
   for (const { name, config } of builds) {
-    const output = config.build?.rollupOptions?.output;
+    const output = config.build?.rolldownOptions?.output;
     assert.ok(output && !Array.isArray(output));
-    assert.equal(typeof output.banner, "function");
-    if (typeof output.banner !== "function")
-      throw new TypeError("Expected Rollup banner to be a function.");
-    const banner = await output.banner({} as never);
+    assert.equal(typeof output.postBanner, "function");
+    if (typeof output.postBanner !== "function")
+      throw new TypeError("Expected Rolldown postBanner to be a function.");
+    const banner = await output.postBanner({} as never);
     assert.equal(
       banner,
       name === "with-shebang" ? "" : "#!/usr/bin/env node",

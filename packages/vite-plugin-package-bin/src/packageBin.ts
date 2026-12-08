@@ -203,10 +203,10 @@ export function standaloneCliBuilds(
             formats: [extname(output) === ".cjs" ? "cjs" : "es"],
             fileName: () => basename(output),
           },
-          rollupOptions: {
+          rolldownOptions: {
             external: [/^node:/, ...external],
             output: {
-              async banner() {
+              async postBanner() {
                 const source = await readFile(entry, "utf8");
                 return source.startsWith("#!") ? "" : "#!/usr/bin/env node";
               },
@@ -261,7 +261,7 @@ export function packageBin(
         build: {
           write: false,
           emptyOutDir: false,
-          rollupOptions: {
+          rolldownOptions: {
             input: virtualEntry,
             onwarn(warning, warn) {
               if (

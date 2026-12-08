@@ -18,7 +18,7 @@ test("preserves CLI build options", () => {
   assert.equal(build.config.build?.target, "node24");
   assert.equal(build.config.build?.sourcemap, true);
   assert.equal(build.config.build?.minify, true);
-  const external = build.config.build?.rollupOptions?.external;
+  const external = build.config.build?.rolldownOptions?.external;
   assert.ok(Array.isArray(external));
   assert.equal(external.at(-1), "commander");
 });
