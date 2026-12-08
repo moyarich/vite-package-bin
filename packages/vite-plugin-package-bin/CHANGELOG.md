@@ -2,34 +2,26 @@
 
 ## [Unreleased]
 
-### Breaking changes
+Initial release of `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js command-line executables from `package.json#bin`.
 
-- Rename the package to `@moyarich/vite-plugin-package-bin`, the plugin factory to `packageBin()`, and its options type to `PackageBinOptions`.
-- Require a nonempty `builds` array with explicit `input` for each build. Use source paths, arrays of paths, or command-to-source mappings instead of implicit source discovery.
-- Configure `outDir` and `emptyOutDir` once at plugin level; configure bundling options independently for each build.
-- Build executables in native Vite environments. Use `vite build` (or `vite build --app`) for CLI builds and `createBuilder().buildApp()` for programmatic builds instead of the single-environment `build()` API.
+### Features
 
-### Source discovery
+- **Manifest-driven builds** — Build standalone executables at the destinations declared in `package.json#bin`, supporting string and object declarations and compatible command aliases.
+- **Explicit inputs** — Configure source paths, arrays of paths, or named command-to-source mappings through `packageBin()` and its `PackageBinOptions` API.
+- **Source discovery** — Use the standalone `discoverEntries()` utility with glob patterns, glob captures, or regular expressions to discover named Vite inputs. Combine discovery rules with explicit mappings.
+- **Native Vite builds** — Build each Node.js executable in an independent Vite environment, with standard plugin hooks and support for companion plugins. Use `vite build` or `createBuilder().buildApp()`.
+- **Build configuration** — Define multiple builds with independent Node.js targets, external dependencies, source maps and minification, and shared `outDir` and `emptyOutDir` settings.
+- **Executable formats** — Generate ESM (`.mjs` or `.js`) and CommonJS (`.cjs`) bundles, or copy shell scripts without bundling.
+- **Executable permissions** — Generate Node.js shebangs using Rolldown's native `postBanner`, set executable permissions, and preserve shell script shebangs.
 
-- Export `discoverEntries()` as a standalone utility that returns named Vite inputs without reading the package manifest.
-- Discover files using glob patterns and extract command names using glob captures or regular expressions, including prefix and suffix conventions.
-- Combine discovery rules with explicit command mappings and reject ambiguous or duplicate names from different source files.
+### Validation
 
-### CLI builds
+- Validate command assignments and output destinations before cleaning the shared output directory once.
+- Detect missing or ambiguous inputs, conflicting assignments, unsafe paths and invalid executables.
+- Verify generated files, executable permissions and shebangs.
+- Print a copyable expected `package.json#bin` declaration with suggested paths for missing or invalid entries, without modifying the manifest.
 
-- Use `package.json#bin` as the read-only authority for command names and executable destinations, supporting both string and object declarations.
-- Build independent executable bundles with per-build Node.js targets, external dependencies, source maps and minification.
-- Support ESM `.mjs` and `.js` output, CommonJS `.cjs` output, and shared executable destinations for compatible command aliases.
-- Preserve configured native Vite build environments and standard plugin hooks, including composition with companion plugins.
-- Validate command assignments before cleaning the shared output directory once. Cleanup is disabled by default and requires an explicit `outDir` when enabled.
+### Requirements
 
-### Executables and validation
-
-- Generate Node.js shebangs through Rolldown's native `postBanner` and set executable permissions.
-- Copy shell scripts without bundling, preserving their existing shebangs.
-- Print a copyable expected `package.json#bin` declaration before validation, including suggested paths for missing or invalid declarations, without modifying the manifest.
-- Reject missing or conflicting command assignments, unsafe destinations and invalid executables; verify generated files, permissions and shebangs.
-
-### Compatibility
-
-- Support Node.js 22.12.0 or newer and Vite 8.3.1 or newer. Generated executables target Node.js 24 by default, with configurable targets for older supported runtimes.
+- Node.js 22.12.0 or newer and Vite 8.3.1 or newer.
+- Generated executables target Node.js 24 by default, with configurable targets for compatible runtimes.
