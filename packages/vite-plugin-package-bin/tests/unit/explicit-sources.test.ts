@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "./fixtures/test.ts";
+import { test } from "../fixtures/test.ts";
 import {
   resolvePackageBinInput,
   standaloneCliBuilds,
-} from "../src/packageBin.ts";
+} from "../../src/packageBin.ts";
 
 test("explicit mappings use command names rather than source basenames", async ({ root }) => {
   await mkdir(join(root, "src/commands"), { recursive: true });

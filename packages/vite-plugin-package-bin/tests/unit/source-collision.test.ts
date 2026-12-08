@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "./fixtures/test.ts";
-import { resolvePackageBinInput } from "../src/packageBin.ts";
+import { test } from "../fixtures/test.ts";
+import { resolvePackageBinInput } from "../../src/packageBin.ts";
 
 test("reports source collisions with troubleshooting guidance", async ({ root }) => {
   await mkdir(join(root, "src/cli"), { recursive: true });

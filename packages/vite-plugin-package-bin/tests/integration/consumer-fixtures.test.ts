@@ -2,11 +2,11 @@ import { execFileSync } from "node:child_process";
 import { cp, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { build } from "vite";
-import { test } from "./fixtures/test.ts";
-import singleConfig from "./fixtures/single-command/vite.config.ts";
-import multiConfig from "./fixtures/multi-command/vite.config.ts";
+import { test } from "../fixtures/test.ts";
+import singleConfig from "../fixtures/single-command/vite.config.ts";
+import multiConfig from "../fixtures/multi-command/vite.config.ts";
 
-const fixtures = resolve(import.meta.dirname, "fixtures");
+const fixtures = resolve(import.meta.dirname, "../fixtures");
 
 const cases = [
   {

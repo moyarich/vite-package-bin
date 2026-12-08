@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { test as baseTest } from "./fixtures/test.ts";
-import { discoverEntries } from "../src/index.ts";
+import { test as baseTest } from "../fixtures/test.ts";
+import { discoverEntries } from "../../src/index.ts";
 
 const test = baseTest.extend("sources", ({ root }) => {
   mkdirSync(join(root, "src"));

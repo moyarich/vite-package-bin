@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "./fixtures/test.ts";
-import { discoverEntries } from "../src/discoverEntries.ts";
-import { resolvePackageBinInput } from "../src/packageBin.ts";
+import { test } from "../fixtures/test.ts";
+import { discoverEntries } from "../../src/discoverEntries.ts";
+import { resolvePackageBinInput } from "../../src/packageBin.ts";
 
 test("explicit discovery selects sources independently of manifest output paths", async ({ root }) => {
   await mkdir(join(root, "src/cli"), { recursive: true });

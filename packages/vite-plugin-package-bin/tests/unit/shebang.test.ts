@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { test } from "./fixtures/test.ts";
+import { test } from "../fixtures/test.ts";
 import {
   standaloneCliBuilds,
   validatePackageBins,
-} from "../src/packageBin.ts";
+} from "../../src/packageBin.ts";
 
 test("adds a Node shebang only when the source is missing one", async ({ root }) => {
   const withShebang = join(root, "with-shebang.ts");

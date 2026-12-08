@@ -27,7 +27,7 @@ vi.mock("vite", async (importOriginal) => ({
 }));
 
 import type { ResolvedConfig } from "vite";
-import { packageBin } from "../src/packageBin.ts";
+import { packageBin } from "../../src/packageBin.ts";
 
 beforeEach(() => {
   vi.clearAllMocks();

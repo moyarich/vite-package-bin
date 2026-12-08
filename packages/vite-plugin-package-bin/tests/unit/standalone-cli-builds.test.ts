@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { standaloneCliBuilds } from "../src/packageBin.ts";
+import { standaloneCliBuilds } from "../../src/packageBin.ts";
 
 test("creates one independent build per CLI entry", () => {
   const builds = standaloneCliBuilds(

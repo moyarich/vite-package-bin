@@ -3,11 +3,11 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { build } from "vite";
 import { expect, type MockInstance } from "vitest";
-import { test as baseTest } from "./fixtures/test.ts";
+import { test as baseTest } from "../fixtures/test.ts";
 import {
   discoverEntries,
   type PackageBinOptions,
-} from "../src/index.ts";
+} from "../../src/index.ts";
 
 const bins = {
   release: "./dist/bin/release.mjs",
