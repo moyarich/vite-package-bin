@@ -82,12 +82,12 @@ test("prints combined manifest suggestions before out-of-sync failure", async ({
     release: "./dist/bin/custom.cjs",
     obsolete: "./bin/obsolete.mjs",
   } }));
-  await expect(runPlugin([
-    { input: "src/release.ts", outDir: "dist/bin", emptyOutDir: true },
-    { input: "src/cli/install.sh", outDir: "scripts/bin", emptyOutDir: true },
-  ])).rejects.toThrow(/not declared/);
+  await expect(runPlugin({ outDir: "dist", emptyOutDir: true, builds: [
+    { input: "src/release.ts", },
+    { input: "src/cli/install.sh", },
+  ] })).rejects.toThrow(/not declared/);
   expect(expectedManifest()).toEqual({ bin: {
-    install: "./scripts/bin/install.sh",
+    install: "./dist/install.sh",
     release: "./dist/bin/custom.cjs",
   } });
   expect(rm).not.toHaveBeenCalled();

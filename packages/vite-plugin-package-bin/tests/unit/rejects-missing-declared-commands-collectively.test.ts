@@ -78,7 +78,7 @@ const test = baseTest
   });
 
 test("rejects missing declared commands collectively", async ({ mocks: { build }, runPlugin }) => {
-  await expect(runPlugin({ input: "src/release.ts", validate: false }))
+  await expect(runPlugin({ builds: [{ input: "src/release.ts", validate: false }] }))
     .rejects.toThrow(/No source entry matched package bin "install"/);
   expect(build).not.toHaveBeenCalled();
 });

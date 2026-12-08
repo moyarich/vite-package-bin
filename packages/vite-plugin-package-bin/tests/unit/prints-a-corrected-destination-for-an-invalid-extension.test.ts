@@ -79,7 +79,7 @@ const test = baseTest
 
 test("prints a corrected destination for an invalid extension", async ({ mocks: { readFile }, runPlugin, expectedManifest }) => {
   readFile.mockResolvedValue(JSON.stringify({ bin: { release: "./dist/bin/release.txt" } }));
-  await expect(runPlugin({ input: "src/release.ts", outDir: "dist/bin" }))
+  await expect(runPlugin({ outDir: "dist/bin", builds: [{ input: "src/release.ts", }] }))
     .rejects.toThrow(/needs a/);
   expect(expectedManifest()).toEqual({ bin: { release: "./dist/bin/release.mjs" } });
 });

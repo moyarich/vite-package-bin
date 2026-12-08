@@ -78,11 +78,9 @@ const test = baseTest
   });
 
 test("rejects undeclared explicit inputs before cleanup even with validation disabled", async ({ mocks: { rm }, runPlugin }) => {
-  await expect(runPlugin({
+  await expect(runPlugin({ outDir: "dist/bin", emptyOutDir: true, builds: [{
     input: { helper: "src/helper.ts" },
-    outDir: "dist/bin",
-    emptyOutDir: true,
     validate: false,
-  })).rejects.toThrow(/not declared in package.json#bin/);
+  }] })).rejects.toThrow(/not declared in package.json#bin/);
   expect(rm).not.toHaveBeenCalled();
 });

@@ -79,7 +79,7 @@ const test = baseTest
 
 test("requires a nonempty manifest bin", async ({ mocks: { build, readFile }, runPlugin }) => {
   readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
-  await expect(runPlugin({ input: ["src/release.ts"], validate: false }))
+  await expect(runPlugin({ builds: [{ input: ["src/release.ts"], validate: false }] }))
     .rejects.toThrow(/package.json#bin must declare/);
   expect(build).not.toHaveBeenCalled();
 });

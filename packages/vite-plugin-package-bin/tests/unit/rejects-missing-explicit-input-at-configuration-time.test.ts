@@ -78,7 +78,7 @@ const test = baseTest
   });
 
 test("rejects missing explicit input at configuration time", () => {
-  expect(() => packageBin({} as never)).toThrow(/requires an explicit input/);
-  expect(() => packageBin(undefined as never)).toThrow(/requires an explicit input/);
-  expect(() => packageBin([{ input: "src/release.ts" }, {} as never])).toThrow(/requires an explicit input/);
+  expect(() => packageBin({ builds: [{} as never] })).toThrow(/requires an explicit input/);
+  expect(() => packageBin(undefined as never)).toThrow(/requires at least one build/);
+  expect(() => packageBin({ builds: [] })).toThrow(/requires at least one build/);
 });

@@ -78,12 +78,10 @@ const test = baseTest
   });
 
 test("builds Node package bins and copies shell package bins", async ({ mocks: { build, chmod, copyFile, mkdir, rm } }) => {
-  const plugin = packageBin({
+  const plugin = packageBin({ outDir: "dist/bin", emptyOutDir: true, builds: [{
     input: ["src/release.ts", "src/cli/install.sh"],
-    emptyOutDir: true,
-    outDir: "dist/bin",
     validate: false,
-  });
+  }] });
   const configResolved =
     typeof plugin.configResolved === "function"
       ? plugin.configResolved

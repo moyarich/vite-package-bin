@@ -78,12 +78,10 @@ const test = baseTest
   });
 
 test("does not write an empty coordinator build to Vite's default dist", async () => {
-  const plugin = packageBin({
+  const plugin = packageBin({ outDir: "dist/bin", emptyOutDir: true, builds: [{
     input: ["src/release.ts", "src/cli/install.sh"],
-    emptyOutDir: true,
-    outDir: "dist/bin",
     validate: false,
-  });
+  }] });
   const config =
     typeof plugin.config === "function"
       ? plugin.config

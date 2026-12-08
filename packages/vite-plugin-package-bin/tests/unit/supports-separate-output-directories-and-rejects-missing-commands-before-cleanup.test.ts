@@ -80,18 +80,18 @@ const test = baseTest
 test("supports separate output directories and rejects missing commands before cleanup", async ({ mocks: { copyFile, readFile, rm }, runPlugin }) => {
   readFile.mockResolvedValue(JSON.stringify({ bin: {
     release: "dist/bin/release.mjs",
-    install: "scripts/bin/install.sh",
+    install: "dist/scripts/install.sh",
   } }));
-  await runPlugin([
-    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true, validate: false },
-    { outDir: "scripts/bin", input: "src/cli/install.sh", emptyOutDir: true, validate: false },
-  ]);
-  expect(rm).toHaveBeenCalledTimes(2);
-  expect(copyFile).toHaveBeenCalledWith("/repo/src/cli/install.sh", "/repo/scripts/bin/install.sh");
+  await runPlugin({ outDir: "dist", emptyOutDir: true, builds: [
+    { input: "src/release.ts", validate: false },
+    { input: "src/cli/install.sh", validate: false },
+  ] });
+  expect(rm).toHaveBeenCalledTimes(1);
+  expect(copyFile).toHaveBeenCalledWith("/repo/src/cli/install.sh", "/repo/dist/scripts/install.sh");
   vi.clearAllMocks();
-  await expect(runPlugin([
-    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true, validate: false },
-    { outDir: "other", input: {}, emptyOutDir: true, validate: false },
-  ])).rejects.toThrow(/No source entry matched package bin "install"/);
+  await expect(runPlugin({ outDir: "dist", emptyOutDir: true, builds: [
+    { input: "src/release.ts", validate: false },
+    { input: {}, validate: false },
+  ] })).rejects.toThrow(/No source entry matched package bin "install"/);
   expect(rm).not.toHaveBeenCalled();
 });

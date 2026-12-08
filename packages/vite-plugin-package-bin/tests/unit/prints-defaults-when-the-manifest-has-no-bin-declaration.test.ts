@@ -79,7 +79,7 @@ const test = baseTest
 
 test("prints defaults when the manifest has no bin declaration", async ({ mocks: { readFile }, runPlugin, expectedManifest }) => {
   readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
-  await expect(runPlugin({ input: ["src/release.ts", "src/cli/install.sh"] }))
+  await expect(runPlugin({ builds: [{ input: ["src/release.ts", "src/cli/install.sh"] }] }))
     .rejects.toThrow(/package.json#bin must declare/);
   expect(expectedManifest()).toEqual({ bin: {
     install: "./bin/install.sh",

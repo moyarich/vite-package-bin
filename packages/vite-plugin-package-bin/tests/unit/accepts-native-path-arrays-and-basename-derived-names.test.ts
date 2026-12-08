@@ -78,7 +78,7 @@ const test = baseTest
   });
 
 test("accepts native path arrays and basename-derived names", async ({ mocks: { build, copyFile }, runPlugin }) => {
-  await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
+  await runPlugin({ builds: [{ input: ["src/release.ts", "src/cli/install.sh"], validate: false }] });
   expect(build).toHaveBeenCalledTimes(1);
   expect(copyFile).toHaveBeenCalledTimes(1);
 });

@@ -78,10 +78,10 @@ const test = baseTest
   });
 
 test("builds multiple configurations with individual settings and one cleanup", async ({ mocks: { build, copyFile, rm }, runPlugin }) => {
-  await runPlugin([
-    { outDir: "dist/bin", input: { release: "src/release.ts" }, emptyOutDir: true, target: "node22", validate: false },
-    { outDir: "dist/bin", input: { install: "src/cli/install.sh" }, emptyOutDir: true, validate: false },
-  ]);
+  await runPlugin({ outDir: "dist/bin", emptyOutDir: true, builds: [
+    { input: { release: "src/release.ts" }, target: "node22", validate: false },
+    { input: { install: "src/cli/install.sh" }, validate: false },
+  ] });
   expect(rm).toHaveBeenCalledTimes(1);
   expect(build).toHaveBeenCalledWith(expect.objectContaining({
     build: expect.objectContaining({ target: "node22" }),

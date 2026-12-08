@@ -78,7 +78,7 @@ const test = baseTest
   });
 
 test("prints expected manifest even on successful builds", async ({ runPlugin, expectedManifest }) => {
-  await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
+  await runPlugin({ builds: [{ input: ["src/release.ts", "src/cli/install.sh"], validate: false }] });
   expect(expectedManifest()).toEqual({ bin: {
     install: "./dist/bin/install.sh",
     release: "./dist/bin/release.mjs",

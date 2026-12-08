@@ -78,10 +78,10 @@ const test = baseTest
   });
 
 test("rejects duplicate configuration ownership before cleanup", async ({ mocks: { build, rm }, runPlugin }) => {
-  await expect(runPlugin([
-    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
-    { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
-  ])).rejects.toThrow(/multiple configurations/);
+  await expect(runPlugin({ outDir: "dist/bin", emptyOutDir: true, builds: [
+    { input: "src/release.ts", },
+    { input: "src/release.ts", },
+  ] })).rejects.toThrow(/multiple configurations/);
   expect(rm).not.toHaveBeenCalled();
   expect(build).not.toHaveBeenCalled();
 });
