@@ -46,7 +46,11 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      input: { "hello-cli": "src/commands/main.ts" },
+      builds: [
+        {
+          input: { "hello-cli": "src/commands/main.ts" },
+        },
+      ],
     }),
   ],
 });

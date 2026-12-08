@@ -1,5 +1,7 @@
 # Changelog
 
+- Coordinate output cleanup once through shared `outDir` and `emptyOutDir`, with independent `builds` settings.
+
 ## 0.1.0
 
 `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js CLI executables.

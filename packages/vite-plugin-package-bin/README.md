@@ -71,9 +71,13 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      input: {
-        hello: "src/cli/hello.ts",
-      },
+      builds: [
+        {
+          input: {
+            hello: "src/cli/hello.ts",
+          },
+        },
+      ],
     }),
   ],
 });
@@ -110,11 +114,15 @@ Then map the commands to their input:
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  input: {
-    hello: "src/cli/hello.ts",
-    "check-dist": "src/cli/check-dist.ts",
-    setup: "src/cli/setup.sh",
-  },
+  builds: [
+    {
+      input: {
+        hello: "src/cli/hello.ts",
+        "check-dist": "src/cli/check-dist.ts",
+        setup: "src/cli/setup.sh",
+      },
+    },
+  ],
 });
 ```
 
@@ -130,13 +138,17 @@ import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
 packageBin({
   outDir: "dist/bin",
   emptyOutDir: true,
-  input: {
-    ...discoverEntries([
-      { pattern: "src/**/*-cli.ts", name: "*-cli" },
-      { pattern: "src/cli/**/*.sh" },
-    ]),
-    release: "src/release/main.ts",
-  },
+  builds: [
+    {
+      input: {
+        ...discoverEntries([
+          { pattern: "src/**/*-cli.ts", name: "*-cli" },
+          { pattern: "src/cli/**/*.sh" },
+        ]),
+        release: "src/release/main.ts",
+      },
+    },
+  ],
 });
 ```
 
@@ -179,40 +191,41 @@ manifest and does not enforce executable requirements.
 ## Multiple build configurations
 
 ```ts
-packageBin([
-  {
-    outDir: "dist/bin",
-    emptyOutDir: true,
-    input: discoverEntries({
-      pattern: "src/cli/**/*-cli.ts",
-      name: "*-cli",
-    }),
-  },
-  {
-    outDir: "scripts/bin",
-    emptyOutDir: true,
-    input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
-  },
-]);
+packageBin({
+  outDir: "dist/bin",
+  emptyOutDir: true,
+  builds: [
+    {
+      input: discoverEntries({
+        pattern: "src/cli/**/*-cli.ts",
+        name: "*-cli",
+      }),
+      external: ["commander"],
+    },
+    {
+      input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
+    },
+  ],
+});
 ```
 
-Each configuration has independent build settings. The manifest supplies all
-command names and output destinations. An explicit `outDir` scopes multiple
-configurations and defines a cleanup boundary. Every declared command must be
-assigned exactly once; undeclared explicit inputs are rejected. All assignments
-are checked before cleanup. Overlapping cleanup directories are cleaned once;
-cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
-
-Every configuration requires `input`. Cleanup defaults to false and requires an explicit `outDir`
-when enabled. The plugin never rewrites the manifest.
+The required `builds` array contains independent input and bundling settings.
+The shared `outDir` scopes all manifest destinations. With `emptyOutDir: true`,
+the plugin validates all assignments and cleans that directory exactly once,
+before any build starts. Every manifest command must be assigned exactly once.
+Cleanup defaults to false and requires an explicit `outDir` when enabled.
+Manifest destinations remain authoritative, and the plugin never rewrites the manifest.
 
 ## Configuration
 
+`outDir` and `emptyOutDir` apply to the plugin; `builds` is required. All other options belong to each build.
+
 | Option        | Default                        | Purpose                                                                                      |
 | ------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `builds` | Required | Nonempty array of build configurations. |
 | `input` | Required | Source path, path array, or command-to-source mapping. |
 | `emptyOutDir` | `false`                       | Choose whether to clean the output directory before building.                                |
-| `outDir`      | —                          | Scope multiple configurations and set the cleanup target.                                         |
+| `outDir`      | —                          | Shared scope for all destinations and the cleanup target.                                         |
 | `target`      | `node24`                       | Set the Node.js build target.                                                                |
 | `external`    | `[]`                           | Leave additional dependencies outside the bundle.                                            |
 | `sourcemap`   | `false`                        | Generate source maps.                                                                        |
@@ -221,14 +234,14 @@ when enabled. The plugin never rewrites the manifest.
 
 ## Manifest diagnostics
 
-The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the configuration's `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
+The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the shared `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
 
 ## Important behavior
 
 - Output paths come from the manifest. Use `.mjs` for ESM or `.cjs` for CommonJS; `.js` output is ESM and should be used with `"type": "module"`.
 - Each executable has its own bundle; shared chunks are not generated between commands.
 - Imports beginning with `node:` are externalized automatically. List other runtime dependencies in `external` when they should remain installed separately.
-- With `emptyOutDir: true`, the configured output directory is removed before building. Use a dedicated generated directory, never a source directory. All destinations owned by that configuration must be inside that directory.
+- With `emptyOutDir: true`, the configured output directory is removed before building. Use a dedicated generated directory, never a source directory. All manifest destinations must be inside that directory.
 - Shell scripts need a compatible shell on the target machine.
 
 ## Documentation and examples

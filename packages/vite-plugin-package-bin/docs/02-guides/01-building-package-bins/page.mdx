@@ -20,11 +20,15 @@ export default defineConfig({
     packageBin({
       emptyOutDir: true,
       outDir: "dist/bin",
-      input: {
-        tool: "src/commands/main.ts",
-        "check-dist": "src/commands/check-dist.ts",
-      },
-      external: ["commander"],
+      builds: [
+        {
+          input: {
+            tool: "src/commands/main.ts",
+            "check-dist": "src/commands/check-dist.ts",
+          },
+          external: ["commander"],
+        },
+      ],
     }),
   ],
 });
@@ -42,7 +46,11 @@ import { packageBin, discoverEntries } from "@moyarich/vite-plugin-package-bin";
 packageBin({
   emptyOutDir: true,
   outDir: "dist/bin",
-  input: discoverEntries({ pattern: "src/commands/**/*.ts" }),
+  builds: [
+    {
+      input: discoverEntries({ pattern: "src/commands/**/*.ts" }),
+    },
+  ],
 });
 ```
 
@@ -55,7 +63,7 @@ Shell scripts are copied rather than bundled. They need an existing shebang such
 
 ## Output validation
 
-The plugin sets execute permissions and validates each declared output by default. The `emptyOutDir` option clears the configured directory before rebuilding; all bin destinations owned by that configuration must be under that directory. Separate Node entry points each produce a standalone bundle—there is no cross-command shared-chunk output.
+The plugin sets execute permissions and validates each declared output by default. The `emptyOutDir` option clears the configured directory before rebuilding; all bin destinations must be under that shared directory. Separate Node entry points each produce a standalone bundle—there is no cross-command shared-chunk output.
 
 ## Troubleshooting
 

@@ -2,9 +2,13 @@
 
 ```ts
 interface PackageBinOptions {
-  input: string | string[] | Record<string, string>;
   outDir?: string;
   emptyOutDir?: boolean;
+  builds: PackageBinBuildOptions[];
+}
+
+interface PackageBinBuildOptions {
+  input: string | string[] | Record<string, string>;
   target?: string;
   sourcemap?: boolean;
   minify?: boolean;
@@ -21,6 +25,7 @@ interface EntryOptions {
 
 | Option | Default / behavior |
 | --- | --- |
+| `builds` | Required nonempty array of build configurations. |
 | `input` | Required source path, path array, or named input map. |
 | `outDir` | Optional scope and cleanup boundary; manifest determines actual destinations. |
 | `emptyOutDir` | `false`; requires explicit output directory when enabled. |
@@ -32,9 +37,9 @@ interface EntryOptions {
 
 ### Public exports
 
-- `packageBin(options: PackageBinOptions | PackageBinOptions[]): Plugin`
+- `packageBin(options: PackageBinOptions): Plugin`
 - `discoverEntries(options: EntryOptions | EntryOptions[]): Record<string, string>`
-- Types: `PackageBinOptions` and `EntryOptions`.
+- Types: `PackageBinOptions`, `PackageBinBuildOptions`, and `EntryOptions`.
 
 The plugin requires a nonempty `package.json#bin` declaration and never modifies
 it. Node outputs support `.js`, `.mjs`, and `.cjs`; shell outputs use
@@ -75,34 +80,32 @@ manifest and does not enforce executable requirements.
 ## Multiple build configurations
 
 ```ts
-packageBin([
-  {
-    outDir: "dist/bin",
-    emptyOutDir: true,
-    input: discoverEntries({
-      pattern: "src/cli/**/*-cli.ts",
-      name: "*-cli",
-    }),
-  },
-  {
-    outDir: "scripts/bin",
-    emptyOutDir: true,
-    input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
-  },
-]);
+packageBin({
+  outDir: "dist/bin",
+  emptyOutDir: true,
+  builds: [
+    {
+      input: discoverEntries({
+        pattern: "src/cli/**/*-cli.ts",
+        name: "*-cli",
+      }),
+      external: ["commander"],
+    },
+    {
+      input: discoverEntries({ pattern: "src/scripts/**/*.sh" }),
+    },
+  ],
+});
 ```
 
-Each configuration has independent build settings. The manifest supplies all
-command names and output destinations. An explicit `outDir` scopes multiple
-configurations and defines a cleanup boundary. Every declared command must be
-assigned exactly once; undeclared explicit inputs are rejected. All assignments
-are checked before cleanup. Overlapping cleanup directories are cleaned once;
-cleanup that would remove an input or overlap a non-cleaning configuration is rejected.
-
-Every configuration requires `input`. Cleanup defaults to false and requires an explicit `outDir`
-when enabled. The plugin never rewrites the manifest.
+The required `builds` array contains independent input and bundling settings.
+The shared `outDir` scopes all manifest destinations. With `emptyOutDir: true`,
+the plugin validates all assignments and cleans that directory exactly once,
+before any build starts. Every manifest command must be assigned exactly once.
+Cleanup defaults to false and requires an explicit `outDir` when enabled.
+Manifest destinations remain authoritative, and the plugin never rewrites the manifest.
 
 
 ## Manifest diagnostics
 
-The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the configuration's `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
+The plugin prints one copyable expected `package.json#bin` JSON object before build validation, even when validation fails or Vite logging is silent. Valid declared destinations are preserved; missing or invalid paths are suggested using the shared `outDir` (default suggestion: `bin`), with `.mjs` for Node inputs and `.sh` for shell inputs. Commands without configured inputs are omitted from the suggestion. The manifest is never modified.
