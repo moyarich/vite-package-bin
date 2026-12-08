@@ -1,39 +1,61 @@
 # Getting started
 
-Requires Node.js 22.12.0 or newer and Vite 8.3.1 or newer. Generated executables target Node.js 24 by default. For Node.js 22 consumers, set `target: "node22"` and use compatible runtime APIs and dependencies.
+Create a small TypeScript CLI, bundle it with Vite, and verify that npm exposes the installed command.
 
-Configure GitHub Packages in your project's `.npmrc`:
+## Prerequisites
+
+Node.js 22.12.0 or newer and Vite 8.3.1 or newer. The default generated JavaScript target is Node.js 24; use `target: "node22"` if your users need Node.js 22 support, and choose compatible APIs and dependencies.
+
+## 1. Install the plugin
+
+For GitHub Packages, configure the project's `.npmrc`:
 
 ```ini
 @moyarich:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 ```
 
-Set `NODE_AUTH_TOKEN` to a GitHub token with package read access. Never commit the token. When the package is available in the registry, install it as a development dependency:
+Set `NODE_AUTH_TOKEN` in your environment to a GitHub credential with package read access. Do not commit credentials.
 
 ```sh
+mkdir hello-cli
+cd hello-cli
+npm init -y
 npm install -D @moyarich/vite-plugin-package-bin vite typescript
 ```
 
-## Declare the executable
+## 2. Declare the command
+
+Update your package manifest, keeping the installed development dependencies:
 
 ```json
 {
-  "name": "@example/hello-cli",
+  "name": "example-hello-cli",
   "version": "1.0.0",
   "type": "module",
   "files": ["dist"],
-  "bin": { "hello-cli": "./dist/bin/hello-cli.mjs" },
-  "scripts": { "build": "vite build" }
+  "bin": {
+    "hello-cli": "./dist/bin/hello.mjs"
+  },
+  "scripts": {
+    "build": "vite build",
+    "prepack": "npm run build"
+  }
 }
 ```
 
-Create `src/commands/main.ts`:
+The key is the command users type. The value is the generated file, relative to the package root.
+
+## 3. Implement the command
+
+Create `src/cli/main.ts`:
 
 ```ts
-#!/usr/bin/env node
-console.log("Hello from the CLI");
+const name = process.argv[2] ?? "world";
+console.log(`Hello, ${name}!`);
 ```
+
+## 4. Configure Vite
 
 Create `vite.config.ts`:
 
@@ -44,11 +66,12 @@ import { packageBin } from "@moyarich/vite-plugin-package-bin";
 export default defineConfig({
   plugins: [
     packageBin({
-      emptyOutDir: true,
       outDir: "dist/bin",
+      emptyOutDir: true,
       builds: [
         {
-          input: { "hello-cli": "src/commands/main.ts" },
+          input: { "hello-cli": "src/cli/main.ts" },
+          target: "node22",
         },
       ],
     }),
@@ -56,6 +79,25 @@ export default defineConfig({
 });
 ```
 
-Run `npm run build`, then `node dist/bin/hello-cli.mjs`.
+The explicit map connects the public command to its source, regardless of the source filename. Vite writes the destination declared in the manifest and the plugin adds a Node shebang and executable permissions.
 
-The manifest controls the output filename, while `input` maps a command to its source file. See [multi-command examples](https://github.com/moyarich/vite-plugin-package-bin/tree/main/packages/vite-plugin-package-bin/tests/fixtures) and [the build guide](../02-guides/01-building-package-bins/page.mdx).
+## 5. Build and test
+
+```sh
+npm run build
+node dist/bin/hello.mjs Ada
+# Hello, Ada!
+npm pack --dry-run
+```
+
+Check that the package includes `dist/bin/hello.mjs`. To test installation without publishing:
+
+```sh
+npm pack
+npm exec --package=./example-hello-cli-1.0.0.tgz -- hello-cli Ada
+# Hello, Ada!
+```
+
+The package exposes the command through npm's bin mechanism. The Vite plugin itself is a development dependency, not the installed command.
+
+Next: [build multiple commands](../02-guides/01-building-package-bins/page.mdx).

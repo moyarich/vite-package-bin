@@ -1,0 +1,43 @@
+# Troubleshooting
+
+The plugin prints an expected `package.json#bin` declaration before validating inputs. Compare it with your manifest whenever a build fails. The plugin never edits the manifest.
+
+| Error or symptom | Resolution |
+| --- | --- |
+| Input is not declared | Add the command to the manifest or correct its input name. |
+| No source entry matched package bin | Assign a source to every declared command. |
+| CLI source not found | Check the path relative to the Vite package root. |
+| Duplicate entry or source collision | Narrow discovery rules or choose distinct explicit command names. |
+| Matches multiple configurations | Assign each command to one build only. |
+| Bin outside outDir | Move its manifest destination within the configured directory or change the output scope. |
+| Missing shebang | Put a shebang on the first line of shell sources. |
+| Cannot find module at runtime | Install external dependencies as runtime dependencies or remove them from the external list. |
+| Syntax error on an older Node version | Set a compatible build target and verify runtime APIs and dependency requirements. |
+
+## Check what npm installs
+
+```sh
+npm run build
+npm pack --dry-run
+```
+
+Confirm that every declared executable is included. An executable that works in the source repository may still be missing from the packed package if the manifest's `files` list excludes it.
+
+## Test the build lifecycle
+
+Use `vite build` (or `vite build --app`). When building programmatically, use Vite's app builder:
+
+```ts
+import { createBuilder } from "vite";
+
+const builder = await createBuilder();
+await builder.buildApp();
+```
+
+The single-environment `build()` API does not execute the plugin's full application build lifecycle.
+
+## Report an issue
+
+Include your manifest's bin declaration, Vite configuration, Node.js and Vite versions, and the expected manifest output and error. Remove credentials before sharing logs.
+
+[Open a GitHub issue](https://github.com/moyarich/vite-plugin-package-bin/issues).
