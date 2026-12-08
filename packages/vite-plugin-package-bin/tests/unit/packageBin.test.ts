@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test as baseTest, vi } from "vitest";
 
 const { build, chmod, copyFile, mkdir, readFile, rm } = vi.hoisted(
   () => ({
@@ -29,33 +29,55 @@ vi.mock("vite", async (importOriginal) => ({
 import type { ResolvedConfig } from "vite";
 import { packageBin } from "../../src/packageBin.ts";
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.spyOn(console, "info").mockImplementation(() => {});
-  readFile.mockImplementation(async (path: unknown) => {
-    const value = String(path);
-    if (value.endsWith("package.json")) {
-      return JSON.stringify({
-        bin: {
-          release: "./dist/bin/release.mjs",
-          install: "./dist/bin/install.sh",
-        },
-      });
-    }
-    if (value.endsWith("src/release.ts")) {
-      return "#!/usr/bin/env node\nconsole.log('release');\n";
-    }
-    throw new Error(`Unexpected read: ${value}`);
+const test = baseTest
+  .extend("mocks", ({}, { onCleanup }) => {
+    vi.resetAllMocks();
+    const diagnostics = vi.spyOn(console, "info").mockImplementation(() => {});
+    onCleanup(() => { diagnostics.mockRestore(); });
+    readFile.mockImplementation(async (path: unknown) => {
+      const value = String(path);
+      if (value.endsWith("package.json")) {
+        return JSON.stringify({
+          bin: {
+            release: "./dist/bin/release.mjs",
+            install: "./dist/bin/install.sh",
+          },
+        });
+      }
+      if (value.endsWith("src/release.ts")) {
+        return "#!/usr/bin/env node\nconsole.log('release');\n";
+      }
+      throw new Error(`Unexpected read: ${value}`);
+    });
+    build.mockResolvedValue({});
+    copyFile.mockResolvedValue(undefined);
+    mkdir.mockResolvedValue(undefined);
+    rm.mockResolvedValue(undefined);
+    return { build, chmod, copyFile, mkdir, readFile, rm, diagnostics };
+  })
+  .extend("runPlugin", ({ mocks }) => {
+    // Resolve the mock fixture before invoking plugin hooks.
+    void mocks;
+    return async function(options: Parameters<typeof packageBin>[0]) {
+      const plugin = packageBin(options);
+      const resolved = typeof plugin.configResolved === "function"
+        ? plugin.configResolved : plugin.configResolved?.handler;
+      await resolved?.call({} as never, { root: "/repo", logLevel: "silent" } as ResolvedConfig);
+      const start = typeof plugin.buildStart === "function"
+        ? plugin.buildStart : plugin.buildStart?.handler;
+      await start?.call({} as never, {} as never);
+    };
+  })
+  .extend("expectedManifest", ({ mocks }) => {
+    return () => {
+      const calls = mocks.diagnostics.mock.calls;
+      expect(calls).toHaveLength(1);
+      const message = String(calls[0][0]);
+      return JSON.parse(message.slice(message.indexOf("\n") + 1));
+    };
   });
-  build.mockResolvedValue({});
-  copyFile.mockResolvedValue(undefined);
-  mkdir.mockResolvedValue(undefined);
-  rm.mockResolvedValue(undefined);
-});
 
-afterEach(() => vi.restoreAllMocks());
-
-test("builds Node package bins and copies shell package bins", async () => {
+test("builds Node package bins and copies shell package bins", async ({ mocks: { build, chmod, copyFile, mkdir, rm } }) => {
   const plugin = packageBin({
     input: ["src/release.ts", "src/cli/install.sh"],
     emptyOutDir: true,
@@ -122,17 +144,8 @@ test("does not write an empty coordinator build to Vite's default dist", async (
   );
 });
 
-async function runPlugin(options: Parameters<typeof packageBin>[0]) {
-  const plugin = packageBin(options);
-  const resolved = typeof plugin.configResolved === "function"
-    ? plugin.configResolved : plugin.configResolved?.handler;
-  await resolved?.call({} as never, { root: "/repo", logLevel: "silent" } as ResolvedConfig);
-  const start = typeof plugin.buildStart === "function"
-    ? plugin.buildStart : plugin.buildStart?.handler;
-  await start?.call({} as never, {} as never);
-}
 
-test("builds multiple configurations with individual settings and one cleanup", async () => {
+test("builds multiple configurations with individual settings and one cleanup", async ({ mocks: { build, copyFile, rm }, runPlugin }) => {
   await runPlugin([
     { outDir: "dist/bin", input: { release: "src/release.ts" }, emptyOutDir: true, target: "node22", validate: false },
     { outDir: "dist/bin", input: { install: "src/cli/install.sh" }, emptyOutDir: true, validate: false },
@@ -144,7 +157,7 @@ test("builds multiple configurations with individual settings and one cleanup", 
   expect(copyFile).toHaveBeenCalledTimes(1);
 });
 
-test("rejects duplicate configuration ownership before cleanup", async () => {
+test("rejects duplicate configuration ownership before cleanup", async ({ mocks: { build, rm }, runPlugin }) => {
   await expect(runPlugin([
     { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
     { outDir: "dist/bin", input: "src/release.ts", emptyOutDir: true },
@@ -159,7 +172,7 @@ test("rejects missing explicit input at configuration time", () => {
   expect(() => packageBin([{ input: "src/release.ts" }, {} as never])).toThrow(/requires an explicit input/);
 });
 
-test("supports separate output directories and rejects missing commands before cleanup", async () => {
+test("supports separate output directories and rejects missing commands before cleanup", async ({ mocks: { copyFile, readFile, rm }, runPlugin }) => {
   readFile.mockResolvedValue(JSON.stringify({ bin: {
     release: "dist/bin/release.mjs",
     install: "scripts/bin/install.sh",
@@ -178,7 +191,7 @@ test("supports separate output directories and rejects missing commands before c
   expect(rm).not.toHaveBeenCalled();
 });
 
-test("rejects undeclared explicit inputs before cleanup even with validation disabled", async () => {
+test("rejects undeclared explicit inputs before cleanup even with validation disabled", async ({ mocks: { rm }, runPlugin }) => {
   await expect(runPlugin({
     input: { helper: "src/helper.ts" },
     outDir: "dist/bin",
@@ -188,33 +201,26 @@ test("rejects undeclared explicit inputs before cleanup even with validation dis
   expect(rm).not.toHaveBeenCalled();
 });
 
-test("rejects missing declared commands collectively", async () => {
+test("rejects missing declared commands collectively", async ({ mocks: { build }, runPlugin }) => {
   await expect(runPlugin({ input: "src/release.ts", validate: false }))
     .rejects.toThrow(/No source entry matched package bin "install"/);
   expect(build).not.toHaveBeenCalled();
 });
 
-test("requires a nonempty manifest bin", async () => {
+test("requires a nonempty manifest bin", async ({ mocks: { build, readFile }, runPlugin }) => {
   readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
   await expect(runPlugin({ input: ["src/release.ts"], validate: false }))
     .rejects.toThrow(/package.json#bin must declare/);
   expect(build).not.toHaveBeenCalled();
 });
 
-test("accepts native path arrays and basename-derived names", async () => {
+test("accepts native path arrays and basename-derived names", async ({ mocks: { build, copyFile }, runPlugin }) => {
   await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
   expect(build).toHaveBeenCalledTimes(1);
   expect(copyFile).toHaveBeenCalledTimes(1);
 });
 
-function expectedManifest() {
-  const calls = vi.mocked(console.info).mock.calls;
-  expect(calls).toHaveLength(1);
-  const message = String(calls[0][0]);
-  return JSON.parse(message.slice(message.indexOf("\n") + 1));
-}
-
-test("prints expected manifest even on successful builds", async () => {
+test("prints expected manifest even on successful builds", async ({ runPlugin, expectedManifest }) => {
   await runPlugin({ input: ["src/release.ts", "src/cli/install.sh"], validate: false });
   expect(expectedManifest()).toEqual({ bin: {
     install: "./dist/bin/install.sh",
@@ -222,7 +228,7 @@ test("prints expected manifest even on successful builds", async () => {
   } });
 });
 
-test("prints combined manifest suggestions before out-of-sync failure", async () => {
+test("prints combined manifest suggestions before out-of-sync failure", async ({ mocks: { readFile, rm }, runPlugin, expectedManifest }) => {
   readFile.mockResolvedValue(JSON.stringify({ bin: {
     release: "./dist/bin/custom.cjs",
     obsolete: "./bin/obsolete.mjs",
@@ -238,7 +244,7 @@ test("prints combined manifest suggestions before out-of-sync failure", async ()
   expect(rm).not.toHaveBeenCalled();
 });
 
-test("prints defaults when the manifest has no bin declaration", async () => {
+test("prints defaults when the manifest has no bin declaration", async ({ mocks: { readFile }, runPlugin, expectedManifest }) => {
   readFile.mockResolvedValue(JSON.stringify({ name: "example" }));
   await expect(runPlugin({ input: ["src/release.ts", "src/cli/install.sh"] }))
     .rejects.toThrow(/package.json#bin must declare/);
@@ -248,7 +254,7 @@ test("prints defaults when the manifest has no bin declaration", async () => {
   } });
 });
 
-test("prints a corrected destination for an invalid extension", async () => {
+test("prints a corrected destination for an invalid extension", async ({ mocks: { readFile }, runPlugin, expectedManifest }) => {
   readFile.mockResolvedValue(JSON.stringify({ bin: { release: "./dist/bin/release.txt" } }));
   await expect(runPlugin({ input: "src/release.ts", outDir: "dist/bin" }))
     .rejects.toThrow(/needs a/);
