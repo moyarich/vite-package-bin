@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Initial release of `@moyarich/vite-plugin-package-bin`, a Vite plugin for building installable Node.js command-line executables from `package.json#bin`.
+`@moyarich/vite-plugin-package-bin` is a Vite plugin for building installable Node.js command-line executables from `package.json#bin`.
 
 ### Features
 
