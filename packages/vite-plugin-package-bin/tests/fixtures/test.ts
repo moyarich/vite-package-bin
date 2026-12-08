@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { build } from "vite";
+import { createBuilder } from "vite";
 import { test as baseTest, vi } from "vitest";
 import { packageBin, type PackageBinOptions } from "../../src/index.ts";
 
@@ -26,13 +26,12 @@ export const test = baseTest
     };
   })
   .extend("compile", ({ root }) => {
-    return (options: PackageBinOptions) =>
-      build({
+    return (options: PackageBinOptions) => createBuilder({
         root,
         configFile: false,
         logLevel: "silent",
         plugins: [packageBin(options)],
-      });
+      }).then((builder) => builder.buildApp());
   })
   .extend("diagnostics", ({}, { onCleanup }) => {
     const spy = vi.spyOn(console, "info").mockImplementation(() => {});

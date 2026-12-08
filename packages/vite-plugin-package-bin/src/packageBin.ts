@@ -16,8 +16,7 @@ import {
   sep,
 } from "node:path";
 
-import type { InlineConfig, Plugin, ResolvedConfig } from "vite";
-import { build } from "vite";
+import type { EnvironmentOptions, InlineConfig, Plugin, ViteBuilder } from "vite";
 import {
   normalizePackageBins,
   type PackageBins,
@@ -243,53 +242,20 @@ export async function copyShellCliEntries(
  * Vite plugin that builds Node.js package bins as independent executables and
  * copies shell package bins as executable scripts.
  */
-export function packageBin(
-  options: PackageBinOptions,
-): Plugin {
+export function packageBin(options: PackageBinOptions): Plugin {
   const configurations = options?.builds;
   if (!Array.isArray(configurations) || !configurations.length)
     throw new Error("packageBin requires at least one build in builds");
   if (configurations.some((configuration) => configuration?.input == null))
     throw new Error("packageBin requires an explicit input in every configuration");
-  const virtualEntry = "\0vite-plugin-package-bin";
-  let resolvedConfig: ResolvedConfig;
+
+  const virtualEntry = "\\0vite-plugin-package-bin";
   return {
     name: "vite-plugin-package-bin",
     enforce: "pre",
     apply: "build",
-    config() {
-      return {
-        build: {
-          // Keep the outer write lifecycle active for companion Vite plugins.
-          // Cleanup is owned by packageBin, never by the coordinator.
-          write: true,
-          ...(options.outDir ? { outDir: options.outDir } : {}),
-          emptyOutDir: false,
-          rolldownOptions: {
-            input: virtualEntry,
-            onwarn(warning, warn) {
-              if (
-                warning.code === "EMPTY_BUNDLE" &&
-                warning.message.includes("vite-plugin-package-bin")
-              )
-                return;
-              warn(warning);
-            },
-          },
-        },
-      };
-    },
-    resolveId(id) {
-      if (id === virtualEntry) return virtualEntry;
-    },
-    load(id) {
-      if (id === virtualEntry) return "export {}";
-    },
-    configResolved(config) {
-      resolvedConfig = config;
-    },
-    async buildStart() {
-      const root = resolvedConfig.root;
+    async config(config) {
+      const root = resolve(config.root ?? process.cwd());
       let bins: PackageBins;
       try {
         bins = await readManagedPackageBins(root);
@@ -355,43 +321,100 @@ export function packageBin(
         if (!owners.has(name))
           throw new Error(`No source entry matched package bin "${name}"`);
       }
-      // Validate all plans before cleaning the shared directory once.
+
       if (options.emptyOutDir && outputRoot) {
         for (const { source } of destinations.values()) {
           if (withinRoot(outputRoot, source))
             throw new Error(`Cleanup would remove CLI source: ${source}`);
         }
-        await rm(outputRoot, { recursive: true, force: true });
       }
 
-      const completed = new Set<string>();
-      for (const plan of plans) {
-        for (const { name, config } of plan.builds) {
-          const destination = destinationFor(root, plan.bins[name]);
-          if (completed.has(destination)) continue;
-          await build({
-            ...config,
-            logLevel: resolvedConfig.logLevel,
-            resolve: {
-              alias: resolvedConfig.resolve?.alias,
-              conditions: resolvedConfig.resolve?.conditions,
-            },
-            define: resolvedConfig.define,
-            build: {
-              ...config.build,
-              copyPublicDir: false,
-            },
-          });
-          await chmod(destination, 0o755);
-          completed.add(destination);
-        }
-        await copyShellCliEntries(plan.shellEntries, plan.bins, root);
-        if (plan.options.validate !== false)
-          await validatePackageBins(plan.bins, root);
+      // Use a common output directory so every environment has the same
+      // package-level asset boundary. Manifest paths remain authoritative.
+      let sharedOutDir = outputRoot ?? dirname(destinations.keys().next().value!);
+      for (const destination of destinations.keys()) {
+        while (!withinRoot(sharedOutDir, destination))
+          sharedOutDir = dirname(sharedOutDir);
       }
+
+      const environments: Record<string, EnvironmentOptions> = {};
+      const jobs: Array<{ environment: string; destination: string }> = [];
+      const seen = new Set<string>();
+      for (const plan of plans) {
+        for (const { name, config: cli } of plan.builds) {
+          const destination = destinationFor(root, plan.bins[name]);
+          if (seen.has(destination)) continue;
+          seen.add(destination);
+          const environment = `packageBin${jobs.length}`;
+          const build = cli.build!;
+          const output = build.rolldownOptions!.output;
+          if (!output || Array.isArray(output))
+            throw new Error("Expected one executable output");
+          const filename = relative(sharedOutDir, destination).split(sep).join("/");
+          environments[environment] = {
+            consumer: "server",
+            resolve: { noExternal: true },
+            build: {
+              ...build,
+              outDir: sharedOutDir,
+              emptyOutDir: false,
+              emitAssets: true,
+              rolldownOptions: {
+                ...build.rolldownOptions,
+                output: { ...output, entryFileNames: filename },
+              },
+            },
+          };
+          jobs.push({ environment, destination });
+        }
+      }
+      const shellOnly = jobs.length === 0;
+      if (shellOnly) {
+        environments.packageBinShell = {
+          consumer: "server",
+          build: {
+            outDir: sharedOutDir,
+            emptyOutDir: false,
+            rolldownOptions: { input: virtualEntry },
+          },
+        };
+      }
+
+      return {
+        build: { outDir: sharedOutDir, emptyOutDir: false },
+        environments,
+        builder: {
+          sharedConfigBuild: true,
+          async buildApp(builder: ViteBuilder) {
+            if (options.emptyOutDir && outputRoot)
+              await rm(outputRoot, { recursive: true, force: true });
+            for (const plan of plans)
+              await copyShellCliEntries(plan.shellEntries, plan.bins, root);
+            for (const { environment, destination } of jobs) {
+              await builder.build(builder.environments[environment]);
+              await chmod(destination, 0o755);
+            }
+            if (shellOnly)
+              await builder.build(builder.environments.packageBinShell);
+            for (const plan of plans) {
+              if (plan.options.validate !== false)
+                await validatePackageBins(plan.bins, root);
+            }
+          },
+        },
+      };
+    },
+    resolveId(id) {
+      if (id === virtualEntry) return virtualEntry;
+    },
+    load(id) {
+      if (id === virtualEntry) return "export {}";
     },
     generateBundle(_outputOptions, bundle) {
-      for (const fileName of Object.keys(bundle)) delete bundle[fileName];
+      for (const [name, item] of Object.entries(bundle)) {
+        if (item.type === "chunk" && item.facadeModuleId === virtualEntry)
+          delete bundle[name];
+      }
     },
   };
 }
