@@ -76,3 +76,16 @@ test("accepts native named regex captures without mutating regex state", () => {
     assert.equal(name.lastIndex, 0);
   });
 });
+
+test("uses glob capture semantics for literal and nonmatching filenames", () => {
+  fixture((root) => {
+    assert.deepEqual(
+      discoverEntries({ root, pattern: "src/*.ts", name: "*.command" }),
+      {},
+    );
+    assert.throws(
+      () => discoverEntries({ root, pattern: "src/publish.ts", name: "publish" }),
+      /exactly one capture group/,
+    );
+  });
+});
