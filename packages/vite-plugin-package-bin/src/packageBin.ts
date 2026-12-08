@@ -249,7 +249,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
   if (configurations.some((configuration) => configuration?.input == null))
     throw new Error("packageBin requires an explicit input in every configuration");
 
-  const virtualEntry = "\\0vite-plugin-package-bin";
+  const virtualEntry = "\0vite-plugin-package-bin";
   return {
     name: "vite-plugin-package-bin",
     enforce: "pre",
@@ -338,6 +338,19 @@ export function packageBin(options: PackageBinOptions): Plugin {
       }
 
       const environments: Record<string, EnvironmentOptions> = {};
+      const configuredEnvironments = Object.keys(config.environments ?? {});
+      const occupied = new Set(configuredEnvironments);
+      function nextEnvironment() {
+        if (!occupied.has("client")) {
+          occupied.add("client");
+          return "client";
+        }
+        let index = 1;
+        while (occupied.has(`packageBin${index}`)) index++;
+        const name = `packageBin${index}`;
+        occupied.add(name);
+        return name;
+      }
       const jobs: Array<{ environment: string; destination: string }> = [];
       const seen = new Set<string>();
       for (const plan of plans) {
@@ -345,7 +358,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
           const destination = destinationFor(root, plan.bins[name]);
           if (seen.has(destination)) continue;
           seen.add(destination);
-          const environment = jobs.length === 0 ? "client" : `packageBin${jobs.length}`;
+          const environment = nextEnvironment();
           const build = cli.build!;
           const output = build.rolldownOptions!.output;
           if (!output || Array.isArray(output))
@@ -369,7 +382,7 @@ export function packageBin(options: PackageBinOptions): Plugin {
         }
       }
       const shellOnly = jobs.length === 0;
-      if (shellOnly) {
+      if (shellOnly && !configuredEnvironments.length) {
         environments.client = {
           consumer: "server",
           build: {
@@ -390,11 +403,13 @@ export function packageBin(options: PackageBinOptions): Plugin {
               await rm(outputRoot, { recursive: true, force: true });
             for (const plan of plans)
               await copyShellCliEntries(plan.shellEntries, plan.bins, root);
+            for (const name of configuredEnvironments)
+              await builder.build(builder.environments[name]);
             for (const { environment, destination } of jobs) {
               await builder.build(builder.environments[environment]);
               await chmod(destination, 0o755);
             }
-            if (shellOnly)
+            if (shellOnly && !configuredEnvironments.length)
               await builder.build(builder.environments.client);
             for (const plan of plans) {
               if (plan.options.validate !== false)
