@@ -7,7 +7,7 @@
 ### Breaking changes
 
 - Replace `entries` and `sources` with native Vite-style `input`; remove destination templates.
-- Simplify `discoverEntries()` to object or array rules using `[name]`, with no manifest filtering or shared defaults argument.
+- Simplify `discoverEntries()` to object or array rules using Picomatch glob captures or native regular expressions, with no manifest filtering or shared defaults argument.
 - Keep manifest ownership and completeness validation in `packageBin()`; never modify the manifest.
 
 ### Added
@@ -16,7 +16,7 @@
 
 - Export `discoverEntries()` for native Vite entry discovery with mixed naming conventions and no manifest dependency.
 
-- Support declarative source name templates for automatic CLI discovery, including prefix and suffix conventions.
+- Support glob and regex source name extraction for automatic CLI discovery, including prefix and suffix conventions.
 
 - Build independent CLI bundles directly from commands declared in `package.json#bin`, including single-command string declarations.
 - Discover TypeScript entry points automatically or specify exact command-to-source mappings with `input`.

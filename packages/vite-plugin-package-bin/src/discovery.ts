@@ -1,5 +1,6 @@
 import { globSync, statSync } from "node:fs";
 import { basename, extname, resolve } from "node:path";
+import picomatch from "picomatch";
 
 export type PackageBins = Record<string, string>;
 
@@ -18,34 +19,30 @@ export function normalizePackageBins(pkg: {
   );
 }
 
-function nameMatcher(template: string): RegExp {
-  const parts = template.split("[name]");
-  if (parts.length < 2)
-    throw new Error('Source name template must include "[name]"');
-  const literal = (value: string) =>
-    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = parts
-    .map(literal)
-    .reduce(
-      (result, part, index) =>
-        index === 0
-          ? part
-          : result + (index === 1 ? "(.+)" : "(?:\\1)") + part,
-      "",
-    );
-  return new RegExp("^" + pattern + "$", "u");
+function nameMatcher(pattern: string | RegExp): RegExp {
+  return typeof pattern === "string"
+    ? picomatch.makeRe(pattern, { capture: true, dot: true })
+    : new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ""));
 }
 
 /** Shared file discovery; callers apply their own filtering and validation. */
 export function* discoverCandidates(
-  rule: { pattern: string; name?: string },
+  rule: { pattern: string; name?: string | RegExp },
   root: string,
 ): IterableIterator<[name: string, source: string]> {
-  const matcher = nameMatcher(rule.name ?? "[name]");
+  const matcher = rule.name === undefined ? undefined : nameMatcher(rule.name);
   for (const file of globSync(rule.pattern, { cwd: root }).sort()) {
     const source = resolve(root, file);
     if (!statSync(source).isFile()) continue;
-    const name = matcher.exec(basename(file, extname(file)))?.[1];
-    if (name) yield [name, source];
+    const stem = basename(file, extname(file));
+    if (!matcher) {
+      yield [stem, source];
+      continue;
+    }
+    const match = matcher.exec(stem);
+    if (!match) continue;
+    if (match.length !== 2)
+      throw new Error("Entry name pattern must produce exactly one capture group");
+    if (match[1]) yield [match[1], source];
   }
 }

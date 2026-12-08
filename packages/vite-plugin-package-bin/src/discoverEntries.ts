@@ -3,8 +3,8 @@ import { discoverCandidates } from "./discovery.ts";
 
 export interface EntryOptions {
   pattern: string;
-  /** Source basename template, without extension (default: [name]). */
-  name?: string;
+  /** Glob or regex with one capture group, applied to the basename without its extension. */
+  name?: string | RegExp;
   root?: string;
 }
 

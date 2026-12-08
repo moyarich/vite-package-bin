@@ -139,7 +139,7 @@ packageBin({
   emptyOutDir: true,
   input: {
     ...discoverEntries([
-      { pattern: "src/**/*-cli.ts", name: "[name]-cli" },
+      { pattern: "src/**/*-cli.ts", name: "*-cli" },
       { pattern: "src/cli/**/*.sh" },
     ]),
     release: "src/release/main.ts",
@@ -166,7 +166,7 @@ export default defineConfig({
     rolldownOptions: {
       input: discoverEntries({
         pattern: "src/**/*-cli.ts",
-        name: "[name]-cli",
+        name: "*-cli",
       }),
       output: { entryFileNames: "[name].mjs" },
     },
@@ -175,9 +175,11 @@ export default defineConfig({
 ```
 
 The synchronous utility accepts one rule or an array of rules and returns a
-name-to-absolute-source-path map. Each rule has `pattern`, optional `name`
-(default `"[name]"`), and optional `root` (default current working directory).
-The name template matches the source basename without its extension. Duplicate
+name-to-absolute-source-path map. Each rule has `pattern`, optional `name` (glob or regular expression), and optional `root` (default
+current working directory). The name pattern matches the source basename without
+its extension and must produce exactly one capture group on a match. Omit it to
+use the full basename. For example, `"*-cli"` and `/^(?<name>.+)-cli$/` both
+extract `john` from `john-cli.ts`. Nonmatching files are skipped. Duplicate
 names from different files are rejected. The utility never reads the package
 manifest and does not enforce executable requirements.
 
@@ -190,7 +192,7 @@ packageBin([
     emptyOutDir: true,
     input: discoverEntries({
       pattern: "src/cli/**/*-cli.ts",
-      name: "[name]-cli",
+      name: "*-cli",
     }),
   },
   {

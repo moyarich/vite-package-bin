@@ -27,10 +27,10 @@ function fixture(run: (root: string) => void): void {
 test("discovers mixed object rules without a manifest", () => {
   fixture((root) => {
     assert.deepEqual(discoverEntries([
-      { root, pattern: "src/*-cli.ts", name: "[name]-cli" },
+      { root, pattern: "src/*-cli.ts", name: "*-cli" },
       { root, pattern: "src/publish.ts" },
-      { root, pattern: "src/cli-*.ts", name: "cli-[name]-command" },
-      { root, pattern: "src/repeat*.ts", name: "[name]-[name]" },
+      { root, pattern: "src/cli-*.ts", name: "cli-*-command" },
+      { root, pattern: "src/repeat*.ts", name: /^(\w+)-\1$/ },
     ]), {
       release: join(root, "src/release-cli.ts"),
       helper: join(root, "src/helper-cli.ts"),
@@ -46,7 +46,7 @@ test("does not filter or validate manifest commands", () => {
     writeFileSync(join(root, "package.json"), JSON.stringify({
       bin: { missing: "dist/missing.mjs" },
     }));
-    assert.deepEqual(discoverEntries({ root, pattern: "src/*-cli.ts", name: "[name]-cli" }), {
+    assert.deepEqual(discoverEntries({ root, pattern: "src/*-cli.ts", name: "*-cli" }), {
       release: join(root, "src/release-cli.ts"),
       helper: join(root, "src/helper-cli.ts"),
     });
@@ -58,10 +58,21 @@ test("rejects ambiguous names and invalid templates", () => {
   fixture((root) => {
     writeFileSync(join(root, "src/release.ts"), "export {};");
     assert.throws(() => discoverEntries([
-      { root, pattern: "src/*-cli.ts", name: "[name]-cli" },
+      { root, pattern: "src/*-cli.ts", name: "*-cli" },
       { root, pattern: "src/release.ts" },
     ]), /Duplicate entry "release"/);
-    for (const name of ["fixed", "{name}"])
-      assert.throws(() => discoverEntries({ root, pattern: "src/*.ts", name }), /Source name template/);
+    for (const name of ["publish", "*-*", /^(release)-(cli)$/])
+      assert.throws(() => discoverEntries({ root, pattern: "src/*.ts", name }), /exactly one capture group/);
+  });
+});
+
+test("accepts native named regex captures without mutating regex state", () => {
+  fixture((root) => {
+    const name = /^(?<name>.+)-cli$/g;
+    assert.deepEqual(discoverEntries({ root, pattern: "src/*.ts", name }), {
+      release: join(root, "src/release-cli.ts"),
+      helper: join(root, "src/helper-cli.ts"),
+    });
+    assert.equal(name.lastIndex, 0);
   });
 });
