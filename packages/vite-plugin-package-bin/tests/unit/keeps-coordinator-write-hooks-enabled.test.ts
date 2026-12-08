@@ -77,7 +77,7 @@ const test = baseTest
     };
   });
 
-test("does not write an empty coordinator build to Vite's default dist", async () => {
+test("keeps coordinator write hooks enabled without clearing output", async () => {
   const plugin = packageBin({ outDir: "dist/bin", emptyOutDir: true, builds: [{
     input: ["src/release.ts", "src/cli/install.sh"],
     validate: false,
@@ -90,7 +90,7 @@ test("does not write an empty coordinator build to Vite's default dist", async (
   const result = await config?.call({} as never, {} as never, {} as never);
   expect(result).toEqual(
     expect.objectContaining({
-      build: expect.objectContaining({ write: false, emptyOutDir: false }),
+      build: expect.objectContaining({ write: true, outDir: "dist/bin", emptyOutDir: false }),
     }),
   );
 });

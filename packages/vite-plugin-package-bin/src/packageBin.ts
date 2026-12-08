@@ -256,10 +256,14 @@ export function packageBin(
   return {
     name: "vite-plugin-package-bin",
     enforce: "pre",
+    apply: "build",
     config() {
       return {
         build: {
-          write: false,
+          // Keep the outer write lifecycle active for companion Vite plugins.
+          // Cleanup is owned by packageBin, never by the coordinator.
+          write: true,
+          ...(options.outDir ? { outDir: options.outDir } : {}),
           emptyOutDir: false,
           rolldownOptions: {
             input: virtualEntry,
@@ -365,7 +369,19 @@ export function packageBin(
         for (const { name, config } of plan.builds) {
           const destination = destinationFor(root, plan.bins[name]);
           if (completed.has(destination)) continue;
-          await build({ ...config, logLevel: resolvedConfig.logLevel });
+          await build({
+            ...config,
+            logLevel: resolvedConfig.logLevel,
+            resolve: {
+              alias: resolvedConfig.resolve?.alias,
+              conditions: resolvedConfig.resolve?.conditions,
+            },
+            define: resolvedConfig.define,
+            build: {
+              ...config.build,
+              copyPublicDir: false,
+            },
+          });
           await chmod(destination, 0o755);
           completed.add(destination);
         }
