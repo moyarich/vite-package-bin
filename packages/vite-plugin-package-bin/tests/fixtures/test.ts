@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createBuilder } from "vite";
 import { test as baseTest, vi } from "vitest";
 import { packageBin, type PackageBinOptions } from "../../src/index.ts";
@@ -32,6 +34,25 @@ export const test = baseTest
         logLevel: "silent",
         plugins: [packageBin(options)],
       }).then((builder) => builder.buildApp());
+  })
+  .extend("viteConfig", ({ project }) => {
+    return async (options: PackageBinOptions) => {
+      const plugin = pathToFileURL(resolve(import.meta.dirname, "../../dist/index.mjs")).href;
+      await writeFile(join(project, "vite.config.mjs"), `
+        import { packageBin } from ${JSON.stringify(plugin)};
+        export default { plugins: [packageBin(${JSON.stringify(options)})] };
+      `);
+    };
+  })
+  .extend("viteCli", ({ project }) => {
+    const require = createRequire(import.meta.url);
+    const vite = join(dirname(require.resolve("vite/package.json")), "bin/vite.js");
+    return (args: string[]) =>
+      execFileSync(process.execPath, [vite, ...args], {
+        cwd: project,
+        encoding: "utf8",
+        timeout: 30_000,
+      });
   })
   .extend("diagnostics", ({}, { onCleanup }) => {
     const spy = vi.spyOn(console, "info").mockImplementation(() => {});
