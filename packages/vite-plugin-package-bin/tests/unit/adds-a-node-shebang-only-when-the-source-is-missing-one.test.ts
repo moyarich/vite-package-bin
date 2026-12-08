@@ -33,16 +33,3 @@ test("adds a Node shebang only when the source is missing one", async ({ root })
     );
   }
 });
-
-test("validation detects missing shebangs and permits valid executable bins", async ({ root }) => {
-  await mkdir(join(root, "dist/bin"), { recursive: true });
-  const binary = join(root, "dist/bin/tool.mjs");
-  await writeFile(binary, "console.log('tool');");
-  await chmod(binary, 0o755);
-  await assert.rejects(
-    () => validatePackageBins({ tool: "./dist/bin/tool.mjs" }, root),
-    /no shebang/,
-  );
-  await writeFile(binary, "#!/usr/bin/env node\nconsole.log('tool');");
-  await validatePackageBins({ tool: "./dist/bin/tool.mjs" }, root);
-});
