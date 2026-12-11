@@ -64,7 +64,7 @@ jobs:
       pull-requests: read
     uses: moyarich/reusable-workflows/.github/workflows/reusable_release-bulk-reset.yml@main
     secrets:
-      github-package-owner-token: ${{ secrets.GH_PACKAGE_OWNER_TOKEN || secrets._GITHUB_TOKEN || secrets._WORKFLOW_TOKEN }}
+      github-package-owner-token: ${{ secrets._WORKFLOW_TOKEN }}
     with:
       package: ${{ inputs.package }}
       target-branch: ${{ inputs.target-branch }}
